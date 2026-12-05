@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DuskBar.Config;
+using DuskBar.Glass;
 using DuskBar.Input;
 using DuskBar.Tasks;
 using DuskBar.Themes;
@@ -18,6 +19,11 @@ public partial class Taskbar : AppBarWindow
 {
     private readonly BarManager _manager;
     private Popup? _overflowPopup;
+    private readonly ScreenBackdrop _backdrop;
+    private bool _usesBackdrop;
+
+    // Debug aid: refract the screen just past the bar instead of under it, and stay visible in screenshots.
+    private static readonly bool GlassDebug = Environment.GetEnvironmentVariable("DUSKBAR_GLASS_DEBUG") == "1";
 
     internal Taskbar(BarManager manager, ShellManager shell, AppBarScreen screen)
         : base(shell.AppBarManager, shell.ExplorerHelper, shell.FullScreenHelper, screen, Settings.Instance.Edge,
@@ -34,7 +40,22 @@ public partial class Taskbar : AppBarWindow
 
         Tray.Attach(shell.NotificationArea, this);
         ShowDesktop.Attach(this);
-        AutoHideElement = Root;
+        AutoHideElement = Surface;
+
+        _backdrop = new ScreenBackdrop(() => !IsSlidAway());
+        foreach (GlassPanel panel in (GlassPanel[])[SeeThrough, BarGlass, MainGlass, RightGlass])
+        {
+            panel.Backdrop = _backdrop;
+            if (!panel.Plain)
+            {
+                panel.UseThemeKeys();
+            }
+        }
+
+        Surface.IsVisibleChanged += (_, _) => _backdrop.Running = _usesBackdrop && Surface.IsVisible;
+        SourceInitialized += (_, _) => ApplyMaterial();
+        LocationChanged += (_, _) => UpdateBackdropArea();
+        SizeChanged += (_, _) => UpdateBackdropArea();
 
         Settings.Instance.PropertyChanged += Settings_PropertyChanged;
         Layout.SizeChanged += (_, _) => UpdateLayoutAndCapacity();
@@ -59,6 +80,7 @@ public partial class Taskbar : AppBarWindow
         TaskItems.MouseLeave += (_, _) => Magnify(null);
 
         ApplyVisibility();
+        ApplyMaterial();
         UpdateLayoutAndCapacity();
     }
 
@@ -78,6 +100,7 @@ public partial class Taskbar : AppBarWindow
             case nameof(Settings.Edge):
                 PeekDuringAutoHide();
                 AppBarEdge = Settings.Instance.Edge;
+                BarGlass.OpenSides = OpenSides();
                 SetThickness();
                 break;
             case nameof(Settings.Size):
@@ -103,7 +126,85 @@ public partial class Taskbar : AppBarWindow
     }
 
     /// <summary>Re-reads theme sizes after a theme change.</summary>
-    internal void OnThemeChanged() => SetThickness();
+    internal void OnThemeChanged()
+    {
+        ApplyMaterial();
+        SetThickness();
+    }
+
+    /// <summary>
+    /// Theme layout and material. "Dock" floats the zones as pills over a clear view of the screen;
+    /// "Glass" turns the bar (or the pills) into liquid glass. Both read the live screen behind the bar.
+    /// </summary>
+    private void ApplyMaterial()
+    {
+        bool dock = ThemeManager.Get("BarLayout", "Full") == "Dock";
+        bool glass = ThemeManager.Get("BarMaterial", "Solid") == "Glass";
+        SeeThrough.Visibility = Show(dock);
+        BarGlass.Visibility = Show(glass && !dock);
+        MainGlass.Visibility = RightGlass.Visibility = Show(glass && dock);
+
+        double pill = ThemeManager.Get("PillRadius", 0.0);
+        MainPill.CornerRadius = RightPill.CornerRadius = new CornerRadius(pill);
+        MainGlass.CornerRadius = RightGlass.CornerRadius = pill;
+        BarGlass.CornerRadius = Root.CornerRadius.TopLeft;
+        BarGlass.OpenSides = OpenSides();
+
+        _usesBackdrop = dock || glass;
+        IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            // While the bar shows the screen behind it, it must not appear in captures (its own included).
+            ScreenBackdrop.ExcludeFromCapture(hwnd, _usesBackdrop && !GlassDebug);
+        }
+
+        UpdateBackdropArea();
+        _backdrop.Running = _usesBackdrop && Surface.IsVisible;
+        UpdateLayoutAndCapacity();
+    }
+
+    /// <summary>The bar's screen rectangle plus room for glass to bend in from around it.</summary>
+    private void UpdateBackdropArea()
+    {
+        if (!_usesBackdrop)
+        {
+            return;
+        }
+
+        NativeMethods.Rect bar = WindowRect;
+        var bounds = Screen.Bounds;
+        int spill = (int)Math.Ceiling((ThemeManager.Get("GlassRefraction", 10.0) * 1.5 + ThemeManager.Get("GlassFrost", 1.0) + 4) * DpiScale);
+        int left = Math.Max(bar.Left - spill, bounds.Left), top = Math.Max(bar.Top - spill, bounds.Top);
+        int right = Math.Min(bar.Right + spill, bounds.Right), bottom = Math.Min(bar.Bottom + spill, bounds.Bottom);
+
+        var offset = new Point();
+        if (GlassDebug)
+        {
+            double shift = Orientation == Orientation.Horizontal ? bottom - top : right - left;
+            offset = AppBarEdge switch
+            {
+                AppBarEdge.Top => new Point(0, shift),
+                AppBarEdge.Bottom => new Point(0, -shift),
+                AppBarEdge.Left => new Point(shift, 0),
+                _ => new Point(-shift, 0),
+            };
+        }
+
+        _backdrop.SetArea(new Int32Rect(left, top, right - left, bottom - top), offset);
+    }
+
+    // A full-width bar's glass only has an edge on the side facing the screen; the others run off-screen.
+    private Thickness OpenSides() => AppBarEdge switch
+    {
+        AppBarEdge.Top => new Thickness(1, 1, 1, 0),
+        AppBarEdge.Bottom => new Thickness(1, 0, 1, 1),
+        AppBarEdge.Left => new Thickness(1, 1, 0, 1),
+        _ => new Thickness(0, 1, 1, 1),
+    };
+
+    // Auto-hide slides the surface off-screen without hiding it.
+    private bool IsSlidAway() =>
+        Surface.RenderTransform is System.Windows.Media.TranslateTransform t && Math.Abs(t.X) + Math.Abs(t.Y) > 2;
 
     private void SetThickness()
     {
@@ -135,22 +236,25 @@ public partial class Taskbar : AppBarWindow
         Orientation flow = vertical ? Orientation.Vertical : Orientation.Horizontal;
 
         RightZone.Orientation = MainZone.Orientation = ShellButtons.Orientation = flow;
-        RightZone.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
-        RightZone.VerticalAlignment = vertical ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+        // Floating themes keep a gap between the pills and the bar's long edges.
+        double gap = ThemeManager.Get("PillGap", 0.0);
+        RightHost.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        RightHost.VerticalAlignment = vertical ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+        RightHost.Margin = vertical ? new Thickness(gap, 0, gap, 0) : new Thickness(0, gap, 0, gap);
 
-        double reserved = vertical ? RightZone.ActualHeight : RightZone.ActualWidth;
+        double reserved = vertical ? RightHost.ActualHeight : RightHost.ActualWidth;
         double lead = centered ? reserved : 0;
         if (vertical)
         {
-            MainZone.HorizontalAlignment = HorizontalAlignment.Stretch;
-            MainZone.VerticalAlignment = centered ? VerticalAlignment.Center : VerticalAlignment.Top;
-            MainZone.Margin = new Thickness(0, lead, 0, reserved);
+            MainHost.HorizontalAlignment = HorizontalAlignment.Stretch;
+            MainHost.VerticalAlignment = centered ? VerticalAlignment.Center : VerticalAlignment.Top;
+            MainHost.Margin = new Thickness(gap, lead, gap, reserved);
         }
         else
         {
-            MainZone.HorizontalAlignment = centered ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-            MainZone.VerticalAlignment = VerticalAlignment.Stretch;
-            MainZone.Margin = new Thickness(lead, 0, reserved, 0);
+            MainHost.HorizontalAlignment = centered ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            MainHost.VerticalAlignment = VerticalAlignment.Stretch;
+            MainHost.Margin = new Thickness(lead, gap, reserved, gap);
         }
 
         double length = vertical ? Layout.ActualHeight : Layout.ActualWidth;
@@ -209,14 +313,14 @@ public partial class Taskbar : AppBarWindow
         base.OnFullScreenEnter(app);
         // Behind a game nothing should draw or tick.
         IsFullScreenActive = true;
-        Root.Visibility = Visibility.Hidden;
+        Surface.Visibility = Visibility.Hidden;
         _manager.OnFullScreenChanged();
     }
 
     protected override void OnFullScreenLeave()
     {
         IsFullScreenActive = false;
-        Root.Visibility = Visibility.Visible;
+        Surface.Visibility = Visibility.Visible;
         base.OnFullScreenLeave();
         _manager.OnFullScreenChanged();
     }
@@ -261,6 +365,7 @@ public partial class Taskbar : AppBarWindow
             Tasks.Dispose();
             Tray.Detach();
             ShowDesktop.Detach();
+            _backdrop.Dispose();
         }
     }
 

@@ -3,10 +3,16 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:appbar="clr-namespace:ManagedShell.AppBar;assembly=ManagedShell.AppBar"
                      xmlns:bar="clr-namespace:DuskBar.Bar"
+                     xmlns:glass="clr-namespace:DuskBar.Glass"
                      Title="DuskBar"
                      Background="Transparent"
                      FontFamily="{DynamicResource BarFont}"
                      TextOptions.TextFormattingMode="Display">
+    <!-- Surface slides as one piece for auto-hide and hides behind fullscreen apps. -->
+    <Grid x:Name="Surface">
+    <!-- Glass themes: a clear view of the screen behind (floating layouts), or a full-width glass slab. -->
+    <glass:GlassPanel x:Name="SeeThrough" Plain="True" Visibility="Collapsed" />
+    <glass:GlassPanel x:Name="BarGlass" Visibility="Collapsed" />
     <Border x:Name="Root"
             Background="{DynamicResource BarBackground}"
             BorderBrush="{DynamicResource BarBorderBrush}"
@@ -14,16 +20,24 @@
             CornerRadius="{DynamicResource BarCornerRadius}"
             Padding="{DynamicResource BarPadding}">
         <Grid x:Name="Layout">
-            <!-- Right (or bottom) zone: tray, language, clock, show desktop. -->
-            <StackPanel x:Name="RightZone" HorizontalAlignment="Right" VerticalAlignment="Stretch" Orientation="Horizontal">
-                <bar:TrayArea x:Name="Tray" />
-                <bar:LanguageIndicator x:Name="Language" />
-                <bar:ClockButton x:Name="Clock" />
-                <bar:ShowDesktopButton x:Name="ShowDesktop" />
-            </StackPanel>
+            <!-- Right (or bottom) zone: tray, language, clock, show desktop. A pill of its own in floating themes. -->
+            <Grid x:Name="RightHost" HorizontalAlignment="Right">
+                <glass:GlassPanel x:Name="RightGlass" Visibility="Collapsed" />
+                <Border x:Name="RightPill" Background="{DynamicResource PillBackground}" Padding="{DynamicResource PillPadding}">
+                    <StackPanel x:Name="RightZone" VerticalAlignment="Stretch" Orientation="Horizontal">
+                        <bar:TrayArea x:Name="Tray" />
+                        <bar:LanguageIndicator x:Name="Language" />
+                        <bar:ClockButton x:Name="Clock" />
+                        <bar:ShowDesktopButton x:Name="ShowDesktop" />
+                    </StackPanel>
+                </Border>
+            </Grid>
 
             <!-- Main zone: start, shell buttons, tasks. Centered or left/top aligned. -->
-            <StackPanel x:Name="MainZone" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Grid x:Name="MainHost" HorizontalAlignment="Center">
+            <glass:GlassPanel x:Name="MainGlass" Visibility="Collapsed" />
+            <Border x:Name="MainPill" Background="{DynamicResource PillBackground}" Padding="{DynamicResource PillPadding}">
+            <StackPanel x:Name="MainZone" Orientation="Horizontal">
                 <StackPanel x:Name="ShellButtons" Orientation="Horizontal">
                     <Button x:Name="StartButton" Style="{DynamicResource BarButtonStyle}" ToolTip="Start" Click="StartButton_Click">
                         <Button.ContextMenu>
@@ -65,8 +79,11 @@
                     <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE712;" />
                 </Button>
             </StackPanel>
+            </Border>
+            </Grid>
         </Grid>
     </Border>
+    </Grid>
 
     <appbar:AppBarWindow.ContextMenu>
         <ContextMenu>
