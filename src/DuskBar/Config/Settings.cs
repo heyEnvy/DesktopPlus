@@ -87,6 +87,9 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _pinsImported;
     public bool PinsImported { get => _pinsImported; set => Set(ref _pinsImported, value); }
 
+    private bool _windowsSettingsImported;
+    public bool WindowsSettingsImported { get => _windowsSettingsImported; set => Set(ref _windowsSettingsImported, value); }
+
     // Shell buttons
     private bool _showStart = true;
     public bool ShowStart { get => _showStart; set => Set(ref _showStart, value); }

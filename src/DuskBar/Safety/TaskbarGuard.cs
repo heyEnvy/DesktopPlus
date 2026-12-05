@@ -15,6 +15,17 @@ internal static class TaskbarGuard
     private static readonly object FileLock = new();
     private static string RestoreFile => Path.Combine(AppPaths.DataDir, "taskbar-restore.txt");
 
+    /// <summary>Whether the Windows taskbar auto-hid before DuskBar took over, or null if unknown.</summary>
+    public static bool? OriginalAutoHide()
+    {
+        lock (FileLock)
+        {
+            return File.Exists(RestoreFile) && int.TryParse(File.ReadAllText(RestoreFile), out int saved)
+                ? (saved & (int)ABState.AutoHide) != 0
+                : null;
+        }
+    }
+
     /// <summary>Call before hiding the Windows taskbar. An existing file is kept: it holds the true original.</summary>
     public static void SaveOriginalState()
     {

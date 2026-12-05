@@ -82,6 +82,13 @@ public partial class App : Application
     private static void ApplyFirstRunDefaults()
     {
         Settings s = Settings.Instance;
+        if (!s.WindowsSettingsImported)
+        {
+            // Start out looking like the user's Windows taskbar: same edge, alignment, buttons and options.
+            WindowsTaskbarSettings.Read(TaskbarGuard.OriginalAutoHide()).ApplyTo(s);
+            s.WindowsSettingsImported = true;
+        }
+
         if (s.PinsImported)
         {
             return;

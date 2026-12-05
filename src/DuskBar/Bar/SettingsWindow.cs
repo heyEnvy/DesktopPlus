@@ -88,6 +88,9 @@ public sealed partial class SettingsWindow : Window
 
         Section("General");
         Toggle("Start DuskBar when I sign in", nameof(Settings.RunAtStartup));
+        var copy = new Button { Content = "Copy settings from the Windows taskbar", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        copy.Click += (_, _) => WindowsTaskbarSettings.Read(Safety.TaskbarGuard.OriginalAutoHide()).ApplyTo(Settings.Instance);
+        _rows.Children.Add(copy);
     }
 
     private void Section(string title) =>
