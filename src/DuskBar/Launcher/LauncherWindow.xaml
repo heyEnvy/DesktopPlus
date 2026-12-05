@@ -1,0 +1,119 @@
+<Window x:Class="DuskBar.Launcher.LauncherWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DuskBar Start"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Width="620"
+        Height="700"
+        Background="{DynamicResource PopupBackground}"
+        Foreground="{DynamicResource Foreground}"
+        FontFamily="{DynamicResource BarFont}"
+        TextOptions.TextFormattingMode="Display"
+        Deactivated="Window_Deactivated"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <DataTemplate x:Key="TileTemplate">
+            <Button Style="{DynamicResource PopupItemStyle}" Width="96" Height="88" Padding="4" Margin="2"
+                    Click="App_Click" ContextMenuOpening="App_ContextMenuOpening" ToolTip="{Binding Name}">
+                <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image Source="{Binding Item.LargeIcon}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="{Binding Name}" FontSize="12" Margin="0,8,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="86" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="RowTemplate">
+            <Button Style="{DynamicResource PopupItemStyle}" Click="App_Click" ContextMenuOpening="App_ContextMenuOpening">
+                <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="{Binding Item.LargeIcon}" Width="24" Height="24" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="6,8,0,8" />
+        </Style>
+        <Style x:Key="ResultItem" TargetType="ListBoxItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chrome" CornerRadius="4" Background="Transparent">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonActiveBackground}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1">
+        <Grid Margin="24,20,24,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border CornerRadius="18" Background="{DynamicResource SearchBoxBackground}" Height="36" Padding="12,0">
+                <Grid>
+                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE721;" FontSize="14" HorizontalAlignment="Left" Foreground="{DynamicResource SubtleForeground}" />
+                    <TextBlock x:Name="Placeholder" Text="Type to search apps" Margin="28,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
+                    <TextBox x:Name="Query" Margin="24,0,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                             Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}" FontSize="14"
+                             TextChanged="Query_TextChanged" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" Margin="0,16,0,12" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Grid>
+                    <StackPanel x:Name="HomeView">
+                        <TextBlock Text="Pinned" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl x:Name="PinnedList" ItemTemplate="{StaticResource TileTemplate}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock x:Name="PinnedEmpty" Text="Right-click any app to pin it here." Margin="6,0,0,8" Foreground="{DynamicResource SubtleForeground}" />
+                        <TextBlock Text="All apps" Style="{StaticResource SectionHeader}" Margin="6,16,0,8" />
+                        <ItemsControl x:Name="AllList" ItemTemplate="{StaticResource RowTemplate}" Focusable="False" />
+                    </StackPanel>
+                    <ListBox x:Name="Results" Visibility="Collapsed" Background="Transparent" BorderThickness="0"
+                             ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource ResultItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Focusable="False" />
+                </Grid>
+            </ScrollViewer>
+
+            <DockPanel Grid.Row="2" Height="44">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button Style="{DynamicResource BarButtonStyle}" ToolTip="File Explorer" Click="Explorer_Click">
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEC50;" />
+                    </Button>
+                    <Button Style="{DynamicResource BarButtonStyle}" ToolTip="Settings" Click="SettingsApp_Click">
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE713;" />
+                    </Button>
+                    <Button x:Name="PowerButton" Style="{DynamicResource BarButtonStyle}" ToolTip="Power" Click="Power_Click">
+                        <Button.ContextMenu>
+                            <ContextMenu Placement="Top" />
+                        </Button.ContextMenu>
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE7E8;" />
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE77B;" Margin="6,0,10,0" />
+                    <TextBlock x:Name="UserName" VerticalAlignment="Center" FontSize="13" />
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

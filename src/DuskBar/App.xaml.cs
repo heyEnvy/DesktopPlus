@@ -1,16 +1,21 @@
 using System.Windows;
 using System.Windows.Threading;
+using DuskBar.Bar;
 using DuskBar.Config;
 using DuskBar.Safety;
+using DuskBar.Themes;
 using ManagedShell;
+using ManagedShell.Common.Enums;
 using ManagedShell.Common.Helpers;
 using ManagedShell.Interop;
+using ManagedShell.WindowsTray;
 
 namespace DuskBar;
 
 public partial class App : Application
 {
     private ShellManager? _shell;
+    private BarManager? _bars;
     private bool _exited;
 
     public static ShellManager Shell => ((App)Current)._shell!;
@@ -30,12 +35,67 @@ public partial class App : Application
         // Must run before ShellManager creates its own Shell_TrayWnd, so the real one is found.
         TaskbarGuard.SaveOriginalState();
 
+        // Set DUSKBAR_DEBUG=1 to get ManagedShell's own trace (tray, tasks, appbar) next to duskbar.log.
+        if (Environment.GetEnvironmentVariable("DUSKBAR_DEBUG") == "1")
+        {
+            var trace = new ManagedShell.Common.Logging.Observers.FileLog(Path.Combine(AppPaths.DataDir, "managedshell.log"));
+            trace.Open();
+            ManagedShell.Common.Logging.ShellLogger.Severity = ManagedShell.Common.Logging.LogSeverity.Debug;
+            ManagedShell.Common.Logging.ShellLogger.Attach(trace);
+        }
+
+        ApplyFirstRunDefaults();
+        ThemeManager.Apply(Settings.Instance.Theme);
+
         ShellConfig config = ShellManager.DefaultShellConfig;
         config.PinnedNotifyIcons = Settings.Instance.PinnedTrayIcons.ToArray();
+        config.MultiMonAwareTasksService = true;
+        config.TaskIconSize = IconSize.Large;
         _shell = new ShellManager(config);
         _shell.ExplorerHelper.HideExplorerTaskbar = true;
 
+        // If DuskBar runs as admin, Windows blocks normal apps from sending it tray icons. Let them through.
+        ChangeWindowMessageFilterEx(_shell.NotificationArea.Handle, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
+
+        _bars = new BarManager(_shell);
+
+        Settings.Instance.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Settings.RunAtStartup))
+            {
+                Config.Startup.Apply(Settings.Instance.RunAtStartup);
+            }
+        };
+
+        // Keeps the startup entry pointing at this exe if DuskBar was moved or updated.
+        if (Settings.Instance.RunAtStartup)
+        {
+            Config.Startup.Apply(true);
+        }
+
         Log.Info("Started");
+    }
+
+    /// <summary>On first run, start from what Windows already had: its taskbar pins and visible tray icons.</summary>
+    private static void ApplyFirstRunDefaults()
+    {
+        Settings s = Settings.Instance;
+        if (s.PinsImported)
+        {
+            return;
+        }
+
+        foreach (string pin in Tasks.Apps.WindowsTaskbarPins())
+        {
+            s.Pinned.Add(pin);
+        }
+
+        foreach (string icon in NotificationArea.DEFAULT_PINNED)
+        {
+            s.PinnedTrayIcons.Add(icon);
+        }
+
+        s.PinsImported = true;
     }
 
     public void Quit() => Shutdown();
@@ -56,6 +116,7 @@ public partial class App : Application
 
         try
         {
+            _bars?.Dispose();
             if (_shell != null)
             {
                 _shell.AppBarManager.SignalGracefulShutdown();
@@ -87,4 +148,10 @@ public partial class App : Application
 
         e.Handled = true;
     }
+
+    private const uint WM_COPYDATA = 0x004A;
+    private const uint MSGFLT_ALLOW = 1;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint message, uint action, IntPtr changeInfo);
 }
