@@ -92,24 +92,26 @@ public partial class LauncherWindow : Window
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         double scale = bar.DpiScale;
-        var area = bar.Screen.WorkingArea;
+        // Anchor to the bar's live rectangle; the screen's cached work area predates the bar.
+        var screen = bar.Screen.Bounds;
+        var edge = bar.WindowRect;
         int w = (int)(ActualWidth * scale), h = (int)(ActualHeight * scale), gap = (int)(12 * scale);
         bool centered = Settings.Instance.Alignment == TaskAlignment.Center;
 
-        int x = centered ? area.Left + (area.Width - w) / 2 : area.Left + gap;
-        int y = area.Bottom - h - gap;
+        int x = centered ? screen.Left + (screen.Width - w) / 2 : screen.Left + gap;
+        int y = edge.Top - h - gap;
         switch (Settings.Instance.Edge)
         {
             case AppBarEdge.Top:
-                y = area.Top + gap;
+                y = edge.Bottom + gap;
                 break;
             case AppBarEdge.Left:
-                x = area.Left + gap;
-                y = centered ? area.Top + (area.Height - h) / 2 : area.Top + gap;
+                x = edge.Right + gap;
+                y = centered ? screen.Top + (screen.Height - h) / 2 : screen.Top + gap;
                 break;
             case AppBarEdge.Right:
-                x = area.Right - w - gap;
-                y = centered ? area.Top + (area.Height - h) / 2 : area.Top + gap;
+                x = edge.Left - w - gap;
+                y = centered ? screen.Top + (screen.Height - h) / 2 : screen.Top + gap;
                 break;
         }
 

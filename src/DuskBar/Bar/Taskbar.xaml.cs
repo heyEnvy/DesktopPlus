@@ -153,15 +153,12 @@ public partial class Taskbar : AppBarWindow
         double length = vertical ? Layout.ActualHeight : Layout.ActualWidth;
         double shell = vertical ? ShellButtons.ActualHeight : ShellButtons.ActualWidth;
         double available = length - lead - reserved - shell;
-        double buttonWidth = ThemeManager.Get("ButtonWidth", 44.0);
-        double slot = vertical
-            ? buttonWidth + 8
-            : (Settings.Instance.ShowLabels ? ThemeManager.Get("LabeledButtonWidth", 168.0) : buttonWidth) + 4;
+        double icon = ThemeManager.Get("ButtonWidth", 44.0) + (vertical ? 8 : 4);
+        double labeled = ThemeManager.Get("LabeledButtonWidth", 168.0) + 4;
+        bool labels = !vertical && Settings.Instance.ShowLabels;
 
-        if (available > 0)
-        {
-            Tasks.Capacity = (int)(available / slot);
-        }
+        // Same rule as TaskButton: only running buttons carry a label.
+        Tasks.SetSpace(available, b => labels && b.IsRunning ? labeled : icon, labels ? labeled : icon, icon);
     }
 
     protected override void OnFullScreenEnter(FullScreenApp app)

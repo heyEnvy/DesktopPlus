@@ -46,19 +46,24 @@ public sealed class TaskListModel : IDisposable
     /// <summary>All buttons in order, visible then overflow. Used by Win+number.</summary>
     public IReadOnlyList<TaskButtonModel> All => _ordered;
 
-    /// <summary>How many buttons fit; set by the view when its size changes.</summary>
-    public int Capacity
+    /// <summary>How many uncombined buttons fit; decides <see cref="CombineMode.WhenFull"/>.</summary>
+    public int Capacity { get; private set; } = int.MaxValue;
+
+    private double _available = double.MaxValue;
+    private double _overflowLength;
+    private Func<TaskButtonModel, double> _lengthOf = _ => 0;
+
+    /// <summary>
+    /// Set by the view when its size or button sizes change.
+    /// <paramref name="lengthOf"/> gives a button's length along the bar (labeled buttons are wider).
+    /// </summary>
+    public void SetSpace(double available, Func<TaskButtonModel, double> lengthOf, double widestButton, double overflowLength)
     {
-        get => _capacity;
-        set
-        {
-            value = Math.Max(1, value);
-            if (_capacity != value)
-            {
-                _capacity = value;
-                QueueRebuild();
-            }
-        }
+        _available = Math.Max(0, available);
+        _lengthOf = lengthOf;
+        _overflowLength = overflowLength;
+        Capacity = Math.Max(1, (int)(_available / widestButton));
+        QueueRebuild();
     }
 
     public void Dispose()
@@ -163,9 +168,27 @@ public sealed class TaskListModel : IDisposable
 
         _ordered = ordered;
 
-        int visibleCount = ordered.Count <= Capacity ? ordered.Count : Math.Max(0, Capacity - 1);
+        int visibleCount = CountThatFits(ordered);
         SyncList(Visible, ordered.Take(visibleCount).ToList());
         SyncList(Overflow, ordered.Skip(visibleCount).ToList());
+    }
+
+    // Fill by real button lengths; if some don't fit, keep room for the overflow button.
+    private int CountThatFits(List<TaskButtonModel> ordered)
+    {
+        double used = 0;
+        int count = 0;
+        while (count < ordered.Count && used + _lengthOf(ordered[count]) <= _available)
+        {
+            used += _lengthOf(ordered[count++]);
+        }
+
+        while (count < ordered.Count && count > 0 && used + _overflowLength > _available)
+        {
+            used -= _lengthOf(ordered[--count]);
+        }
+
+        return count;
     }
 
     // A single-window slot is keyed by its window, so splitting/merging groups reuses the right buttons.

@@ -31,6 +31,12 @@ public sealed partial class SettingsWindow : Window
         SetResourceReference(FontFamilyProperty, "BarFont");
         Content = new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Closed += (_, _) => _open = null;
+        SourceInitialized += (_, _) =>
+        {
+            int dark = 1; // DWMWA_USE_IMMERSIVE_DARK_MODE: dark title bar to match the theme.
+            ManagedShell.Interop.NativeMethods.DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle,
+                (ManagedShell.Interop.NativeMethods.DWMWINDOWATTRIBUTE)20, ref dark, sizeof(int));
+        };
         Build();
     }
 
