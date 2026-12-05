@@ -1,0 +1,3 @@
+# A watchdog process restores the Windows taskbar
+
+DuskBar hides the Windows taskbar by switching it to auto-hide and hiding its windows. If DuskBar is killed (Task Manager, a crash in native code), nothing inside the process runs, and the user is left with no taskbar at all. So every launch also starts `DuskBar.exe --watchdog <pid>`, a second copy that waits for the first to exit. A restore file in %AppData%\DuskBar holds the original taskbar state. Whoever runs first (clean exit, crash handler, watchdog or the next launch) restores the taskbar and deletes the file. An existing file is never overwritten, so a crash loop can't record "hidden" as the original state.

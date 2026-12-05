@@ -1,0 +1,12 @@
+DuskBar uses and adapts code from these projects, both under the Apache License 2.0
+(full text in licenses/Apache-2.0.txt):
+
+ManagedShell - https://github.com/cairoshell/ManagedShell
+  Used as a NuGet package: tray, tasks, AppBar and shell interop.
+
+RetroBar - https://github.com/dremin/RetroBar
+  Adapted in DuskBar, changed to fit its own structure:
+  - Bar/TrayArea.cs: forwarding mouse input to tray icons, the tray host rectangle, scrolling on the volume icon
+  - Bar/BarManager.cs: reopening bars on display changes and Explorer restarts, the WinForms screen-cache reset
+  - Bar/WindowPreview.cs: the approach of registering DWM thumbnails into a popup
+  - Bar/SmallControls.cs: the Show desktop toggle command (407) and desktop peek
