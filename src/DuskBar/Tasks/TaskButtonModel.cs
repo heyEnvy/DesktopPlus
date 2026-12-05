@@ -13,9 +13,7 @@ namespace DuskBar.Tasks;
 /// </summary>
 public sealed class TaskButtonModel : INotifyPropertyChanged
 {
-    private static readonly string[] DerivedProperties =
-        [nameof(Icon), nameof(Title), nameof(IsRunning), nameof(IsActive), nameof(IsFlashing),
-         nameof(ProgressState), nameof(ProgressValue), nameof(OverlayIcon)];
+    private bool _changeQueued;
 
     public TaskButtonModel(string key, AppIdentity app, string? pinPath)
     {
@@ -53,9 +51,9 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
 
     public ImageSource? Icon => Windows.FirstOrDefault(w => w.Icon != null)?.Icon ?? (PinPath != null ? Apps.IconOf(PinPath) : null);
 
-    public string Title => Windows.Count == 1
-        ? Windows[0].Title
-        : PinPath != null ? Apps.DisplayNameOf(PinPath) : Windows.FirstOrDefault()?.WinFileDescription ?? "";
+    public string Title => Windows.Count == 1 ? Windows[0].Title : AppName;
+
+    public string AppName => PinPath != null ? Apps.DisplayNameOf(PinPath) : Windows.FirstOrDefault()?.WinFileDescription ?? "";
 
     public bool IsActive => Windows.Any(w => w.State == ApplicationWindow.WindowState.Active);
 
@@ -92,7 +90,6 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
             Apps.ItemOf(PinPath).PropertyChanged += Window_PropertyChanged;
         }
 
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinned)));
         RaiseDerived();
     }
 
@@ -173,20 +170,28 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
 
     private void Window_PropertyChanged(object? sender, PropertyChangedEventArgs e) => RaiseDerived();
 
-    // Icons load on background threads; the button only ever hears about changes on the UI thread.
+    // Windows change in bursts and icons load on background threads: collapse each burst into
+    // one "everything changed" event, raised on the UI thread.
     private void RaiseDerived()
     {
         var ui = System.Windows.Application.Current?.Dispatcher;
-        if (ui != null && !ui.CheckAccess())
+        if (ui == null)
         {
-            ui.BeginInvoke(RaiseDerived);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
             return;
         }
 
-        foreach (string name in DerivedProperties)
+        if (_changeQueued)
         {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            return;
         }
+
+        _changeQueued = true;
+        ui.BeginInvoke(() =>
+        {
+            _changeQueued = false;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>Unhooks from windows when the button leaves the bar.</summary>

@@ -46,6 +46,10 @@ public sealed class TrayArea : UserControl
         popupPanel.SetResourceReference(StyleProperty, "PopupPanelStyle");
         _overflow = new Popup { Child = popupPanel, PlacementTarget = _chevron, AllowsTransparency = true, StaysOpen = false };
 
+        // Before an icon handles a click, tell apps where the tray is so their menus open next to it.
+        _row.PreviewMouseDown += (_, _) => SetTrayHost();
+        popupPanel.PreviewMouseDown += (_, _) => SetTrayHost();
+
         _row.Children.Add(_chevron);
         _row.Children.Add(_pinned);
         Content = _row;
@@ -58,7 +62,6 @@ public sealed class TrayArea : UserControl
         _pinned.ItemsSource = area.PinnedIcons;
         _hidden.ItemsSource = area.UnpinnedIcons;
         ((INotifyCollectionChanged)area.UnpinnedIcons).CollectionChanged += Unpinned_CollectionChanged;
-        Settings.Instance.PinnedTrayIcons.CollectionChanged += PinnedSetting_CollectionChanged;
         host.LocationChanged += (_, _) => SetTrayHost();
         host.SizeChanged += (_, _) => SetTrayHost();
         UpdateChevron();
@@ -70,25 +73,14 @@ public sealed class TrayArea : UserControl
         {
             ((INotifyCollectionChanged)_area.UnpinnedIcons).CollectionChanged -= Unpinned_CollectionChanged;
         }
-
-        Settings.Instance.PinnedTrayIcons.CollectionChanged -= PinnedSetting_CollectionChanged;
     }
 
     private void Unpinned_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateChevron();
 
-    private void PinnedSetting_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
-        _area?.SetPinnedIcons(Settings.Instance.PinnedTrayIcons.ToArray());
-
     private void UpdateChevron()
     {
         _chevron.Visibility = _area != null && !_area.UnpinnedIcons.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        _overflow.Placement = Settings.Instance.Edge switch
-        {
-            AppBarEdge.Top => PlacementMode.Bottom,
-            AppBarEdge.Left => PlacementMode.Right,
-            AppBarEdge.Right => PlacementMode.Left,
-            _ => PlacementMode.Top,
-        };
+        _overflow.Placement = Taskbar.PopupPlacement;
     }
 
     /// <summary>Tells apps where the tray is, so their menus and flyouts open next to it.</summary>
@@ -108,8 +100,6 @@ public sealed class TrayArea : UserControl
     }
 
     private DataTemplate IconTemplate() => new() { VisualTree = new FrameworkElementFactory(typeof(TrayIconView)) };
-
-    internal void OnIconInteraction() => SetTrayHost();
 
     /// <summary>One tray icon.</summary>
     private sealed class TrayIconView : Border
@@ -171,7 +161,6 @@ public sealed class TrayArea : UserControl
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            FindHost()?.OnIconInteraction();
             if (e.ChangedButton != MouseButton.Left)
             {
                 Icon?.IconMouseDown(e.ChangedButton, MouseHelper.GetCursorPositionParam(), System.Windows.Forms.SystemInformation.DoubleClickTime);
@@ -206,17 +195,6 @@ public sealed class TrayArea : UserControl
             e.Handled = true;
             IntPtr hwnd = WindowHelper.FindWindowsTray(IntPtr.Zero);
             NativeMethods.SendMessage(hwnd, (int)NativeMethods.WM.APPCOMMAND, hwnd, (IntPtr)(e.Delta > 0 ? AppCommandVolumeUp : AppCommandVolumeDown));
-        }
-
-        private TrayArea? FindHost()
-        {
-            DependencyObject? node = this;
-            while (node != null && node is not TrayArea)
-            {
-                node = System.Windows.Media.VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node);
-            }
-
-            return node as TrayArea;
         }
     }
 }

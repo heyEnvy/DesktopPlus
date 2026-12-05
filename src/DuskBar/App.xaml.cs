@@ -53,6 +53,8 @@ public partial class App : Application
         config.TaskIconSize = IconSize.Large;
         _shell = new ShellManager(config);
         _shell.ExplorerHelper.HideExplorerTaskbar = true;
+        Settings.Instance.PinnedTrayIcons.CollectionChanged += (_, _) =>
+            _shell.NotificationArea.SetPinnedIcons(Settings.Instance.PinnedTrayIcons.ToArray());
 
         // If DuskBar runs as admin, Windows blocks normal apps from sending it tray icons. Let them through.
         ChangeWindowMessageFilterEx(_shell.NotificationArea.Handle, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);

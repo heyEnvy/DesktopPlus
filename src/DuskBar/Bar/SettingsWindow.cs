@@ -31,12 +31,7 @@ public sealed partial class SettingsWindow : Window
         SetResourceReference(FontFamilyProperty, "BarFont");
         Content = new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Closed += (_, _) => _open = null;
-        SourceInitialized += (_, _) =>
-        {
-            int dark = 1; // DWMWA_USE_IMMERSIVE_DARK_MODE: dark title bar to match the theme.
-            ManagedShell.Interop.NativeMethods.DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle,
-                (ManagedShell.Interop.NativeMethods.DWMWINDOWATTRIBUTE)20, ref dark, sizeof(int));
-        };
+        SourceInitialized += (_, _) => Dwm.DarkTitleBar(this);
         Build();
     }
 
@@ -124,7 +119,7 @@ public sealed partial class SettingsWindow : Window
         combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(Settings.Theme)) { Source = Settings.Instance });
         combo.DropDownOpened += (_, _) => combo.ItemsSource = ThemeManager.Available();
         var folder = new Button { Content = "Themes folder", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
-        folder.Click += (_, _) => Process.Start("explorer.exe", AppPaths.UserThemesDir);
+        folder.Click += (_, _) => Tasks.Apps.Launch(AppPaths.UserThemesDir);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(combo);
         row.Children.Add(folder);

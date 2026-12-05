@@ -23,7 +23,6 @@ public sealed class TaskListModel : IDisposable
     private readonly Settings _settings = Settings.Instance;
     private List<TaskButtonModel> _ordered = new();
     private bool _rebuildQueued;
-    private int _capacity = int.MaxValue;
 
     public TaskListModel(ShellManager shell, AppBarScreen screen, Func<IntPtr, bool> isKnownMonitor)
     {
@@ -51,6 +50,7 @@ public sealed class TaskListModel : IDisposable
 
     private double _available = double.MaxValue;
     private double _overflowLength;
+    private double _widestButton;
     private Func<TaskButtonModel, double> _lengthOf = _ => 0;
 
     /// <summary>
@@ -59,10 +59,18 @@ public sealed class TaskListModel : IDisposable
     /// </summary>
     public void SetSpace(double available, Func<TaskButtonModel, double> lengthOf, double widestButton, double overflowLength)
     {
-        _available = Math.Max(0, available);
+        // The clock and tray resize often; skip the rebuild when the space for buttons didn't change.
+        available = Math.Max(0, available);
+        if (Math.Abs(available - _available) < 0.5 && widestButton == _widestButton && overflowLength == _overflowLength)
+        {
+            return;
+        }
+
+        _available = available;
+        _widestButton = widestButton;
         _lengthOf = lengthOf;
         _overflowLength = overflowLength;
-        Capacity = Math.Max(1, (int)(_available / widestButton));
+        Capacity = Math.Max(1, (int)(available / widestButton));
         QueueRebuild();
     }
 

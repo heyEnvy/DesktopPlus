@@ -284,7 +284,7 @@ public partial class TaskButton : UserControl
         ContextMenu menu = Btn.ContextMenu;
         menu.Items.Clear();
 
-        string name = _model.PinPath != null ? Tasks.Apps.DisplayNameOf(_model.PinPath) : _model.Windows[0].WinFileDescription;
+        string name = _model.AppName;
         menu.Items.Add(Item(string.IsNullOrWhiteSpace(name) ? "New window" : name, _model.LaunchNew, _model.Icon));
         menu.Items.Add(_model.IsPinned ? Item("Unpin from taskbar", _model.Unpin) : Item("Pin to taskbar", _model.Pin));
 

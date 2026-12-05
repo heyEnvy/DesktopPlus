@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,7 +22,7 @@ public sealed record LauncherApp(string Name, string LaunchPath, ShellItem Item)
 /// </summary>
 public partial class LauncherWindow : Window
 {
-    private static readonly TimeSpan IndexMaxAge = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan IndexMaxAge = TimeSpan.FromMinutes(10);
 
     private ShellFolder? _appsFolder;
     private List<LauncherApp> _apps = new();
@@ -33,16 +32,12 @@ public partial class LauncherWindow : Window
     {
         InitializeComponent();
         UserName.Text = Environment.UserName;
-        SourceInitialized += (_, _) =>
-        {
-            int round = 2; // DWMWCP_ROUND: Windows 11 rounds the corners of this opaque window.
-            DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, (DWMWINDOWATTRIBUTE)33, ref round, sizeof(int));
-        };
+        SourceInitialized += (_, _) => Dwm.RoundCorners(new WindowInteropHelper(this).Handle);
     }
 
     public void ShowFor(Taskbar bar)
     {
-        if (DateTime.Now - _indexedAt > IndexMaxAge)
+        if (_apps.Count == 0)
         {
             LoadIndex();
         }
@@ -55,6 +50,12 @@ public partial class LauncherWindow : Window
         Place(bar);
         BringToForeground();
         Query.Focus();
+
+        // A stale list still opens instantly; it's refreshed once the launcher is on screen.
+        if (DateTime.Now - _indexedAt > IndexMaxAge)
+        {
+            Dispatcher.BeginInvoke(LoadIndex, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private void LoadIndex()
@@ -246,7 +247,4 @@ public partial class LauncherWindow : Window
         menu.PlacementTarget = PowerButton;
         menu.IsOpen = true;
     }
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hwnd);
 }

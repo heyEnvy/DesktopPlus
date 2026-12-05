@@ -193,7 +193,7 @@ internal sealed class BarManager : IDisposable
 
     private bool DisplaysChanged()
     {
-        ResetWinFormsScreenCache();
+        App.Shell.FullScreenHelper.NotifyScreensChanged(); // also resets the WinForms screen cache
         var current = AppBarScreen.FromAllScreens();
         return current.Count != _screens.Count || current.Where((s, i) =>
             s.Bounds != _screens[i].Bounds || s.DeviceName != _screens[i].DeviceName ||
@@ -201,12 +201,6 @@ internal sealed class BarManager : IDisposable
     }
 
     // WinForms caches the screen list forever; clear it so new monitors are seen.
-    private static void ResetWinFormsScreenCache()
-    {
-        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
-        var field = typeof(System.Windows.Forms.Screen).GetField("s_screens", flags) ?? typeof(System.Windows.Forms.Screen).GetField("screens", flags);
-        field?.SetValue(null, null);
-    }
 
     /// <summary>Listens for "TaskbarCreated", which Explorer broadcasts when it restarts.</summary>
     private sealed class ExplorerRestartWatcher : IDisposable

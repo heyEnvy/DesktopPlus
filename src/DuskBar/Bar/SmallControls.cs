@@ -51,15 +51,19 @@ public sealed class ClockButton : BarButton
         ContextMenu = new ContextMenu();
         ContextMenu.Items.Add(TaskButton.Item("Adjust date and time", () => Apps.Launch("ms-settings:dateandtime")));
         ContextMenu.Items.Add(TaskButton.Item("Notification settings", () => Apps.Launch("ms-settings:notifications")));
-        Settings.Instance.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(Settings.ShowDate) or nameof(Settings.ShowSeconds))
-            {
-                Tick();
-            }
-        };
+        // Subscribe only while on a bar, so closed bars don't stay rooted by the static Settings.
+        Loaded += (_, _) => Settings.Instance.PropertyChanged += Settings_PropertyChanged;
+        Unloaded += (_, _) => Settings.Instance.PropertyChanged -= Settings_PropertyChanged;
         ToolTipOpening += (_, _) => ToolTip = DateTime.Now.ToString("D", CultureInfo.CurrentCulture);
         ToolTip = "";
+    }
+
+    private void Settings_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(Settings.ShowDate) or nameof(Settings.ShowSeconds))
+        {
+            Tick();
+        }
     }
 
     // Runs only while visible: behind a fullscreen game the bar content is hidden and the timer stops.
@@ -86,11 +90,8 @@ public sealed class ClockButton : BarButton
         _date.Visibility = Settings.Instance.ShowDate ? Visibility.Visible : Visibility.Collapsed;
 
         // Wake exactly at the next second or minute boundary instead of polling.
-        DateTime next = seconds ? now.AddSeconds(1) : now.AddMinutes(1);
-        next = seconds
-            ? new DateTime(next.Year, next.Month, next.Day, next.Hour, next.Minute, next.Second)
-            : new DateTime(next.Year, next.Month, next.Day, next.Hour, next.Minute, 0);
-        _timer.Interval = next - now + TimeSpan.FromMilliseconds(20);
+        long unit = (seconds ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1)).Ticks;
+        _timer.Interval = TimeSpan.FromTicks(unit - now.Ticks % unit) + TimeSpan.FromMilliseconds(20);
         if (IsVisible)
         {
             _timer.Start();

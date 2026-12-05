@@ -22,8 +22,6 @@ namespace DuskBar.Bar;
 /// </summary>
 internal sealed class WindowPreview
 {
-    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
-    private const int DWMWCP_ROUND = 2;
 
     private static WindowPreview? _current;
 
@@ -62,7 +60,6 @@ internal sealed class WindowPreview
         _popup.Child = BuildContent();
     }
 
-    public static bool IsOpenFor(TaskButtonModel model) => _current?._model == model;
 
     public static void Show(FrameworkElement anchor, TaskButtonModel model, AppBarEdge edge, bool sticky)
     {
@@ -125,8 +122,7 @@ internal sealed class WindowPreview
     {
         if (PresentationSource.FromVisual(_popup.Child) is HwndSource source)
         {
-            int round = DWMWCP_ROUND;
-            DwmSetWindowAttribute(source.Handle, (DWMWINDOWATTRIBUTE)DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
+            Dwm.RoundCorners(source.Handle);
         }
 
         _popup.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, RegisterThumbs);

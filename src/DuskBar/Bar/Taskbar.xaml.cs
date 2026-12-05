@@ -190,6 +190,15 @@ public partial class Taskbar : AppBarWindow
         return IntPtr.Zero;
     }
 
+    /// <summary>Where popups from the bar open: on the side away from the screen edge.</summary>
+    internal static PlacementMode PopupPlacement => Settings.Instance.Edge switch
+    {
+        AppBarEdge.Top => PlacementMode.Bottom,
+        AppBarEdge.Left => PlacementMode.Right,
+        AppBarEdge.Right => PlacementMode.Left,
+        _ => PlacementMode.Top,
+    };
+
     protected override void SetScreenProperties(ScreenSetupReason reason)
     {
         if (reason == ScreenSetupReason.DpiChange)
@@ -235,19 +244,12 @@ public partial class Taskbar : AppBarWindow
             {
                 Child = panel,
                 PlacementTarget = OverflowButton,
-                Placement = Settings.Instance.Edge == AppBarEdge.Top ? PlacementMode.Bottom : PlacementMode.Top,
                 AllowsTransparency = true,
                 StaysOpen = false,
             };
         }
 
-        _overflowPopup.Placement = Settings.Instance.Edge switch
-        {
-            AppBarEdge.Top => PlacementMode.Bottom,
-            AppBarEdge.Left => PlacementMode.Right,
-            AppBarEdge.Right => PlacementMode.Left,
-            _ => PlacementMode.Top,
-        };
+        _overflowPopup.Placement = PopupPlacement;
         _overflowPopup.IsOpen = !_overflowPopup.IsOpen;
     }
 

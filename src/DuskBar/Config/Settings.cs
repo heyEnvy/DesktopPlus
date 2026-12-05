@@ -81,7 +81,7 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _winNumberHotkeys = true;
     public bool WinNumberHotkeys { get => _winNumberHotkeys; set => Set(ref _winNumberHotkeys, value); }
 
-    /// <summary>Pinned app ids in display order. See <see cref="Tasks.AppId"/> for the format.</summary>
+    /// <summary>Pinned apps in display order, as launch paths (see <see cref="Tasks.Apps"/>).</summary>
     public ObservableCollection<string> Pinned { get; set; } = new();
 
     private bool _pinsImported;
