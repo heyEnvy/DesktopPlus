@@ -69,7 +69,15 @@ internal sealed class BarManager : IDisposable
     }
 
     /// <summary>Called by a bar when a fullscreen app appears or leaves its monitor.</summary>
-    public void OnFullScreenChanged() => UpdateKeyHook();
+    public void OnFullScreenChanged()
+    {
+        UpdateKeyHook();
+        bool game = _bars.Any(b => b.IsFullScreenActive);
+        foreach (Taskbar bar in _bars)
+        {
+            bar.PauseGlassForGame(game);
+        }
+    }
 
     public void NotifyDisplayChange()
     {
@@ -176,6 +184,7 @@ internal sealed class BarManager : IDisposable
         {
             var bar = new Taskbar(this, _shell, screen);
             bar.Show();
+            bar.PauseGlassForGame(_bars.Any(b => b.IsFullScreenActive));
             _bars.Add(bar);
         }
     }

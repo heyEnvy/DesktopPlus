@@ -21,6 +21,7 @@ public partial class Taskbar : AppBarWindow
     private Popup? _overflowPopup;
     private readonly ScreenBackdrop _backdrop;
     private bool _usesBackdrop;
+    private bool _gamePaused;
 
     // Debug aid: refract the screen just past the bar instead of under it, and stay visible in screenshots.
     private static readonly bool GlassDebug = Environment.GetEnvironmentVariable("DUSKBAR_GLASS_DEBUG") == "1";
@@ -52,7 +53,7 @@ public partial class Taskbar : AppBarWindow
             }
         }
 
-        Surface.IsVisibleChanged += (_, _) => _backdrop.Running = _usesBackdrop && Surface.IsVisible;
+        Surface.IsVisibleChanged += (_, _) => UpdateCapture();
         SourceInitialized += (_, _) => ApplyMaterial();
         LocationChanged += (_, _) => UpdateBackdropArea();
         SizeChanged += (_, _) => UpdateBackdropArea();
@@ -151,16 +152,38 @@ public partial class Taskbar : AppBarWindow
         BarGlass.OpenSides = OpenSides();
 
         _usesBackdrop = dock || glass;
+        UpdateBackdropArea();
+        UpdateCapture();
+        UpdateLayoutAndCapacity();
+    }
+
+    /// <summary>
+    /// While any fullscreen app runs (on any monitor), every bar stops capturing and drops its
+    /// capture exclusion, so nothing ticks during a game and anti-cheat sees an ordinary window.
+    /// </summary>
+    internal void PauseGlassForGame(bool paused)
+    {
+        _gamePaused = paused;
+        UpdateCapture();
+    }
+
+    private void UpdateCapture()
+    {
+        bool active = _usesBackdrop && !_gamePaused;
         IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-        if (hwnd != IntPtr.Zero)
+
+        // Exclusion goes on before capture starts and off after it stops: the bar must never refract itself.
+        if (!active)
         {
-            // While the bar shows the screen behind it, it must not appear in captures (its own included).
-            ScreenBackdrop.ExcludeFromCapture(hwnd, _usesBackdrop && !GlassDebug);
+            _backdrop.Running = false;
         }
 
-        UpdateBackdropArea();
-        _backdrop.Running = _usesBackdrop && Surface.IsVisible;
-        UpdateLayoutAndCapacity();
+        if (hwnd != IntPtr.Zero)
+        {
+            ScreenBackdrop.ExcludeFromCapture(hwnd, active && !GlassDebug);
+        }
+
+        _backdrop.Running = active && Surface.IsVisible;
     }
 
     /// <summary>The bar's screen rectangle plus room for glass to bend in from around it.</summary>
