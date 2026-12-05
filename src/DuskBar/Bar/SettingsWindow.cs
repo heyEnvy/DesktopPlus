@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Media;
 using DuskBar.Config;
@@ -11,28 +12,54 @@ using ShellNotifyIcon = ManagedShell.WindowsTray.NotifyIcon;
 
 namespace DuskBar.Bar;
 
-/// <summary>
-/// DuskBar settings. Built from a list of rows bound straight to <see cref="Settings"/>, so a new
-/// option is one line here and applies live.
-/// </summary>
 public sealed partial class SettingsWindow : Window
 {
     private static SettingsWindow? _open;
-    private readonly StackPanel _rows = new() { Margin = new Thickness(24, 16, 24, 24) };
+    private readonly ListBox _nav = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(12, 0, 12, 12) };
+    private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(32, 28, 32, 28) };
+    private StackPanel _rows = new();
 
     private SettingsWindow()
     {
         Title = "DuskBar settings";
-        Width = 560;
-        Height = 760;
+        Width = 920;
+        Height = 680;
+        MinWidth = 720;
+        MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         SetResourceReference(BackgroundProperty, "PopupBackground");
         SetResourceReference(ForegroundProperty, "Foreground");
         SetResourceReference(FontFamilyProperty, "BarFont");
-        Content = new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+
+        _nav.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "NavItemStyle");
+        _nav.SelectionChanged += (_, _) =>
+        {
+            if (_nav.SelectedItem is ListBoxItem { Tag: StackPanel page })
+            {
+                _page.Content = page;
+                _page.ScrollToTop();
+            }
+        };
+
+        var side = new DockPanel { Width = 240, Background = new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)) };
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 26, 24, 22) };
+        brand.Children.Add(new Viewbox { Width = 22, Height = 22, Child = new Grid { Width = 20, Height = 20, Children = { new System.Windows.Shapes.Path { Data = ShellIcons.Start(StartIcon.Moon), Fill = new SolidColorBrush(Color.FromRgb(0x60, 0xCD, 0xFF)) } } } });
+        brand.Children.Add(new TextBlock { Text = "DuskBar", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        DockPanel.SetDock(brand, Dock.Top);
+        side.Children.Add(brand);
+        side.Children.Add(_nav);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(side, Dock.Left);
+        root.Children.Add(side);
+        root.Children.Add(_page);
+        Content = root;
+
         Closed += (_, _) => _open = null;
         SourceInitialized += (_, _) => Dwm.DarkTitleBar(this);
         Build();
+        _nav.SelectedIndex = 0;
     }
 
     public static void Open()
@@ -44,38 +71,43 @@ public sealed partial class SettingsWindow : Window
 
     private void Build()
     {
-        Section("Taskbar");
+        Page("Taskbar", "");
         Choice<AppBarEdge>("Position on screen", nameof(Settings.Edge));
         Choice<BarSize>("Size", nameof(Settings.Size));
         Choice<TaskAlignment>("Alignment", nameof(Settings.Alignment));
         Toggle("Automatically hide the taskbar", nameof(Settings.AutoHide));
         Toggle("Show taskbar on all displays", nameof(Settings.ShowOnAllMonitors));
         Choice<MultiMonitorTasks>("With several displays, show apps on", nameof(Settings.MultiMonitorTasks));
-        ThemeRow();
 
-        Section("Start and shell buttons");
+        Page("Appearance", "");
+        ThemeRow();
+        Choice<StartIcon>("Start icon", nameof(Settings.StartIcon), preview: true);
+        Choice<SearchIcon>("Search button", nameof(Settings.SearchIcon), "A search box shows as a magnifier on a vertical bar.", preview: true);
+        Toggle("Magnify icons under the mouse", nameof(Settings.MagnifyOnHover), "The hovered icon grows, its two neighbors a little. Like the macOS Dock.");
+        Choice<MagnifyStrength>("Magnify strength", nameof(Settings.MagnifyStrength), "Subtle 20% / 5%, Medium 30% / 8%, Strong 45% / 12%.");
+
+        Page("Start and search", "");
         Toggle("Start button", nameof(Settings.ShowStart));
         Choice<StartAction>("Start opens", nameof(Settings.StartAction));
         Toggle("Windows key opens DuskBar Start", nameof(Settings.WinKeyOpensStart));
-        Toggle("Search", nameof(Settings.ShowSearch));
+        Toggle("Search button", nameof(Settings.ShowSearch));
+        Choice<SearchAction>("Search opens", nameof(Settings.SearchAction), "DuskBar search is a floating bar for apps, settings pages and tools.");
         Toggle("Task View", nameof(Settings.ShowTaskView));
         Toggle("Widgets", nameof(Settings.ShowWidgets));
         Toggle("Copilot", nameof(Settings.ShowCopilot));
 
-        Section("Task buttons");
-        Toggle("Magnify icons under the mouse (like the macOS Dock)", nameof(Settings.MagnifyOnHover));
-        Choice<MagnifyStrength>("Magnify strength", nameof(Settings.MagnifyStrength));
+        Page("Task buttons", "");
         Choice<CombineMode>("Combine buttons and hide labels", nameof(Settings.Combine));
         Toggle("Show labels on uncombined buttons", nameof(Settings.ShowLabels));
         Toggle("Window previews on hover", nameof(Settings.ShowThumbnails));
         Toggle("Progress bars", nameof(Settings.ShowProgress));
-        Toggle("Badges (unread counts)", nameof(Settings.ShowBadges));
-        Toggle("Flashing (apps needing attention)", nameof(Settings.ShowFlashing));
+        Toggle("Badges", nameof(Settings.ShowBadges), "Unread counts and status icons apps put on their button.");
+        Toggle("Flashing", nameof(Settings.ShowFlashing), "Apps that need your attention.");
         Toggle("End task in right-click menu", nameof(Settings.ShowEndTask));
         Choice<MiddleClickAction>("Middle click", nameof(Settings.MiddleClick));
         Toggle("Win+1 to Win+9 open taskbar apps", nameof(Settings.WinNumberHotkeys));
 
-        Section("Taskbar corner");
+        Page("Taskbar corner", "");
         Toggle("System tray", nameof(Settings.ShowTray));
         Toggle("Wi-Fi, volume and battery open Quick Settings", nameof(Settings.SystemIconsOpenQuickSettings));
         Toggle("Input language", nameof(Settings.ShowLanguage));
@@ -85,50 +117,80 @@ public sealed partial class SettingsWindow : Window
         Toggle("Show desktop button", nameof(Settings.ShowDesktopButton));
         Toggle("Peek at desktop when hovering it", nameof(Settings.PeekDesktop));
 
-        Section("Tray icons always shown");
+        Page("Tray icons", "", "Icons that always show. The rest go in the overflow menu.");
         TrayIconRows();
 
-        Section("General");
-        Toggle("Start DuskBar when I sign in", nameof(Settings.RunAtStartup));
-        var copy = new Button { Content = "Copy settings from the Windows taskbar", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        Page("General", "");
+        Toggle("Start DuskBar when I sign in", nameof(Settings.RunAtStartup),
+            "Starts right at sign-in, before other startup apps, and keeps the Windows taskbar hidden in between.");
+        var copy = new Button { Content = "Copy" };
+        copy.SetResourceReference(StyleProperty, "SettingsButtonStyle");
         copy.Click += (_, _) => WindowsTaskbarSettings.Read(Safety.TaskbarGuard.OriginalAutoHide()).ApplyTo(Settings.Instance);
-        _rows.Children.Add(copy);
+        AddLabeled("Copy settings from the Windows taskbar", copy, "Edge, alignment, combining and the other options it shares with DuskBar.");
     }
 
-    private void Section(string title) =>
-        _rows.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 20, 0, 8) });
-
-    private void Toggle(string label, string property)
+    private void Page(string title, string glyph, string? description = null)
     {
-        var box = new CheckBox { Content = label, Margin = new Thickness(0, 5, 0, 5), VerticalContentAlignment = VerticalAlignment.Center };
-        box.SetResourceReference(ForegroundProperty, "Foreground");
-        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(property) { Source = Settings.Instance });
-        _rows.Children.Add(box);
+        _rows = new StackPanel { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _rows.Children.Add(new TextBlock { Text = title, FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, description == null ? 18 : 4) });
+        if (description != null)
+        {
+            _rows.Children.Add(Subtle(description, new Thickness(0, 0, 0, 18)));
+        }
+
+        var entry = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = new TextBlock { Text = glyph, FontSize = 15, Width = 30, VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(FontFamilyProperty, "GlyphFont");
+        entry.Children.Add(icon);
+        entry.Children.Add(new TextBlock { Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+        _nav.Items.Add(new ListBoxItem { Content = entry, Tag = _rows });
     }
 
-    private void Choice<TEnum>(string label, string property) where TEnum : struct, Enum
+    private void Toggle(string label, string property, string? description = null)
+    {
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
+        box.SetResourceReference(StyleProperty, "SwitchStyle");
+        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(property) { Source = Settings.Instance });
+        AutomationProperties.SetName(box, label);
+        Card row = AddLabeled(label, box, description);
+
+        row.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!box.IsMouseOver)
+            {
+                box.IsChecked = box.IsChecked != true;
+            }
+        };
+        row.Cursor = System.Windows.Input.Cursors.Hand;
+    }
+
+    private void Choice<TEnum>(string label, string property, string? description = null, bool preview = false) where TEnum : struct, Enum
     {
         var combo = new ComboBox
         {
-            Width = 220,
+            Width = 240,
             ItemsSource = Enum.GetValues<TEnum>(),
-            ItemTemplate = new DataTemplate { VisualTree = EnumText() },
+            ItemTemplate = new DataTemplate { VisualTree = EnumText(preview) },
         };
+        combo.SetResourceReference(StyleProperty, "ComboStyle");
         combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(property) { Source = Settings.Instance });
-        AddLabeled(label, combo);
+        AutomationProperties.SetName(combo, label);
+        AddLabeled(label, combo, description);
     }
 
     private void ThemeRow()
     {
         var combo = new ComboBox { Width = 160, ItemsSource = ThemeManager.Available() };
+        combo.SetResourceReference(StyleProperty, "ComboStyle");
         combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(Settings.Theme)) { Source = Settings.Instance });
         combo.DropDownOpened += (_, _) => combo.ItemsSource = ThemeManager.Available();
-        var folder = new Button { Content = "Themes folder", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        var folder = new Button { Content = "Open folder", Margin = new Thickness(8, 0, 0, 0) };
+        folder.SetResourceReference(StyleProperty, "SettingsButtonStyle");
         folder.Click += (_, _) => Tasks.Apps.Launch(AppPaths.UserThemesDir);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(combo);
         row.Children.Add(folder);
-        AddLabeled("Theme", row);
+        AddLabeled("Theme", row, "Your own themes go in the themes folder.");
     }
 
     private void TrayIconRows()
@@ -138,36 +200,98 @@ public sealed partial class SettingsWindow : Window
         foreach (ShellNotifyIcon icon in area.TrayIcons.Where(i => !string.IsNullOrEmpty(i.Title)).OrderBy(i => i.Title))
         {
             string id = icon.Identifier;
-            var box = new CheckBox { Margin = new Thickness(0, 4, 0, 4), IsChecked = pinned.Contains(id) };
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(new Image { Source = icon.Icon, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0) });
-            content.Children.Add(new TextBlock { Text = FirstLine(icon.Title), Foreground = Foreground });
-            box.Content = content;
+            var box = new CheckBox { IsChecked = pinned.Contains(id), VerticalAlignment = VerticalAlignment.Center };
+            box.SetResourceReference(StyleProperty, "SwitchStyle");
             box.Checked += (_, _) => { if (!pinned.Contains(id)) pinned.Add(id); };
             box.Unchecked += (_, _) => pinned.Remove(id);
-            _rows.Children.Add(box);
+            AutomationProperties.SetName(box, FirstLine(icon.Title));
+            Card card = AddLabeled(FirstLine(icon.Title), box, icon: new Image { Source = icon.Icon, Width = 20, Height = 20, Margin = new Thickness(0, 0, 14, 0) });
+            card.Cursor = System.Windows.Input.Cursors.Hand;
+            card.MouseLeftButtonUp += (_, _) => { if (!box.IsMouseOver) box.IsChecked = box.IsChecked != true; };
         }
     }
 
-    private void AddLabeled(string label, FrameworkElement control)
+    private Card AddLabeled(string label, FrameworkElement control, string? description = null, FrameworkElement? icon = null)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5), LastChildFill = false };
-        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
+        text.Children.Add(new TextBlock { Text = label, FontSize = 14, TextWrapping = TextWrapping.Wrap });
+        if (description != null)
+        {
+            text.Children.Add(Subtle(description, new Thickness(0, 3, 0, 0)));
+        }
+
+        var row = new DockPanel();
+        control.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(control, Dock.Right);
         row.Children.Add(control);
+        if (icon != null)
+        {
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+        }
+
         row.Children.Add(text);
-        _rows.Children.Add(row);
+        var card = new Card { Child = row };
+        _rows.Children.Add(card);
+        return card;
     }
 
-    private static FrameworkElementFactory EnumText()
+    private static TextBlock Subtle(string text, Thickness margin)
     {
-        var factory = new FrameworkElementFactory(typeof(TextBlock));
-        factory.SetBinding(TextBlock.TextProperty, new Binding { Converter = new FuncConverter(v => Words(v?.ToString() ?? "")) });
-        factory.SetValue(TextBlock.ForegroundProperty, Brushes.Black);
-        return factory;
+        var block = new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = margin };
+        block.SetResourceReference(TextBlock.ForegroundProperty, "SubtleForeground");
+        return block;
     }
 
-    // "BarWhereWindowIs" → "Bar where window is"
+    private static FrameworkElementFactory EnumText(bool preview)
+    {
+        var row = new FrameworkElementFactory(typeof(StackPanel));
+        row.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        if (preview)
+        {
+            var picture = new FrameworkElementFactory(typeof(ContentPresenter));
+            picture.SetBinding(ContentPresenter.ContentProperty, new Binding { Converter = new FuncConverter(v => v == null ? "" : ShellIcons.Preview(v)) });
+            picture.SetValue(WidthProperty, 30.0);
+            picture.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Left);
+            picture.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+            row.AppendChild(picture);
+        }
+
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding { Converter = new FuncConverter(v => Words(v?.ToString() ?? "")) });
+        text.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        row.AppendChild(text);
+        return row;
+    }
+
+    private sealed class Card : Border
+    {
+        private static readonly Brush Rest = Frozen(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush Hover = Frozen(Color.FromArgb(0x15, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush Edge = Frozen(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+
+        public Card()
+        {
+            Background = Rest;
+            BorderBrush = Edge;
+            BorderThickness = new Thickness(1);
+            CornerRadius = new CornerRadius(8);
+            Padding = new Thickness(18, 14, 18, 14);
+            MinHeight = 64;
+            Margin = new Thickness(0, 0, 0, 4);
+            MouseEnter += (_, _) => Background = Hover;
+            MouseLeave += (_, _) => Background = Rest;
+        }
+
+        private static Brush Frozen(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+    }
+
     private static string Words(string name)
     {
         string spaced = CamelBoundary().Replace(name, " $1").ToLowerInvariant();

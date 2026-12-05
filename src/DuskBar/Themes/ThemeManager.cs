@@ -3,17 +3,12 @@ using System.Windows.Markup;
 
 namespace DuskBar.Themes;
 
-/// <summary>
-/// Applies a theme by name. "Black" is built in and always loaded first, so a user theme
-/// only has to define the keys it changes. User themes live in %AppData%\DuskBar\Themes.
-/// </summary>
 internal static class ThemeManager
 {
     public const string BuiltIn = "Black";
 
     private static readonly Uri ControlsUri = Pack("Controls");
 
-    // Shipped themes, each layered over Black.
     private static readonly Dictionary<string, Uri> Shipped = new(StringComparer.OrdinalIgnoreCase)
     {
         [BuiltIn] = Pack("Black"),
@@ -52,7 +47,6 @@ internal static class ThemeManager
         }
         catch (Exception ex)
         {
-            // A broken theme file falls back to Black instead of taking the bar down.
             Log.Error($"Theme '{name}' failed to load", ex);
         }
     }

@@ -32,10 +32,8 @@ public partial class App : Application
 
         EnvironmentHelper.IsAppRunningAsShell = NativeMethods.GetShellWindow() == IntPtr.Zero;
 
-        // Must run before ShellManager creates its own Shell_TrayWnd, so the real one is found.
         TaskbarGuard.SaveOriginalState();
 
-        // Set DUSKBAR_DEBUG=1 to get ManagedShell's own trace (tray, tasks, appbar) next to duskbar.log.
         if (Environment.GetEnvironmentVariable("DUSKBAR_DEBUG") == "1")
         {
             var trace = new ManagedShell.Common.Logging.Observers.FileLog(Path.Combine(AppPaths.DataDir, "managedshell.log"));
@@ -56,7 +54,6 @@ public partial class App : Application
         Settings.Instance.PinnedTrayIcons.CollectionChanged += (_, _) =>
             _shell.NotificationArea.SetPinnedIcons(Settings.Instance.PinnedTrayIcons.ToArray());
 
-        // If DuskBar runs as admin, Windows blocks normal apps from sending it tray icons. Let them through.
         ChangeWindowMessageFilterEx(_shell.NotificationArea.Handle, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
 
         _bars = new BarManager(_shell);
@@ -65,26 +62,24 @@ public partial class App : Application
         {
             if (args.PropertyName == nameof(Settings.RunAtStartup))
             {
-                Config.Startup.Apply(Settings.Instance.RunAtStartup);
+                bool enabled = Settings.Instance.RunAtStartup;
+                Task.Run(() => Config.Startup.Apply(enabled));
             }
         };
 
-        // Keeps the startup entry pointing at this exe if DuskBar was moved or updated.
         if (Settings.Instance.RunAtStartup)
         {
-            Config.Startup.Apply(true);
+            Task.Run(() => Config.Startup.Apply(true));
         }
 
         Log.Info("Started");
     }
 
-    /// <summary>On first run, start from what Windows already had: its taskbar pins and visible tray icons.</summary>
     private static void ApplyFirstRunDefaults()
     {
         Settings s = Settings.Instance;
         if (!s.WindowsSettingsImported)
         {
-            // Start out looking like the user's Windows taskbar: same edge, alignment, buttons and options.
             WindowsTaskbarSettings.Read(TaskbarGuard.OriginalAutoHide()).ApplyTo(s);
             s.WindowsSettingsImported = true;
         }
@@ -111,7 +106,18 @@ public partial class App : Application
 
     private void OnExit(object sender, ExitEventArgs e) => Cleanup();
 
-    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e) => Cleanup();
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        if (Settings.Instance.RunAtStartup)
+        {
+            Settings.Instance.SaveNow();
+            TaskbarGuard.KeepHiddenUntilNextLaunch();
+            Log.Info("Session ending; Windows taskbar kept hidden");
+            return;
+        }
+
+        Cleanup();
+    }
 
     private void Cleanup()
     {
@@ -122,6 +128,8 @@ public partial class App : Application
 
         _exited = true;
         Settings.Instance.SaveNow();
+
+        TaskbarGuard.ConsumeKeepHidden();
 
         try
         {
@@ -138,7 +146,6 @@ public partial class App : Application
             Log.Error("Shutdown", ex);
         }
 
-        // After ManagedShell's own tray window is gone, so only Explorer's is found.
         TaskbarGuard.RestoreIfNeeded();
         Log.Info("Exited");
     }
@@ -147,7 +154,6 @@ public partial class App : Application
     {
         Log.Error("Unhandled", e.Exception);
 
-        // A broken render thread can't recover; anything else is logged and the bar keeps running.
         if (e.Exception.Message.StartsWith("UCEERR_RENDERTHREADFAILURE"))
         {
             Cleanup();

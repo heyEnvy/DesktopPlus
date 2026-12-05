@@ -7,10 +7,6 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Tasks;
 
-/// <summary>
-/// One task button: a pinned and/or running app (combined), or one window (uncombined).
-/// Exposes the derived state the button draws and the actions it performs.
-/// </summary>
 public sealed class TaskButtonModel : INotifyPropertyChanged
 {
     private bool _changeQueued;
@@ -36,7 +32,6 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
         };
     }
 
-    /// <summary>Stable id used to reuse this model across rebuilds (keeps animations and popups intact).</summary>
     public string Key { get; }
 
     public AppIdentity App { get; }
@@ -86,15 +81,12 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
         PinPath = pinPath;
         if (PinPath != null)
         {
-            // The pinned shortcut's icon and name load in the background.
             Apps.ItemOf(PinPath).PropertyChanged += Window_PropertyChanged;
         }
 
         RaiseDerived();
     }
 
-    /// <summary>Left click: launch, focus, minimize, or (several windows) let the caller show a picker.</summary>
-    /// <returns>True when the caller should show the window picker.</returns>
     public bool Activate()
     {
         switch (Windows.Count)
@@ -170,8 +162,6 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
 
     private void Window_PropertyChanged(object? sender, PropertyChangedEventArgs e) => RaiseDerived();
 
-    // Windows change in bursts and icons load on background threads: collapse each burst into
-    // one "everything changed" event, raised on the UI thread.
     private void RaiseDerived()
     {
         var ui = System.Windows.Application.Current?.Dispatcher;
@@ -194,7 +184,6 @@ public sealed class TaskButtonModel : INotifyPropertyChanged
         }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    /// <summary>Unhooks from windows when the button leaves the bar.</summary>
     public void Detach()
     {
         foreach (ApplicationWindow w in Windows)

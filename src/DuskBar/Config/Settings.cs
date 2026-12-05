@@ -15,11 +15,10 @@ public enum MiddleClickAction { NewWindow, CloseWindow, Nothing }
 public enum StartAction { Launcher, WindowsStart }
 public enum BarSize { Small, Default, Large }
 public enum MagnifyStrength { Subtle, Medium, Strong }
+public enum StartIcon { Windows, WindowsColor, Moon, Dots, Orb }
+public enum SearchIcon { Magnifier, Sparkle, SearchBox }
+public enum SearchAction { DuskBarSearch, WindowsSearch }
 
-/// <summary>
-/// Every user option. Changing a property saves the file (debounced) and raises PropertyChanged,
-/// which is how the rest of DuskBar applies options live.
-/// </summary>
 public sealed class Settings : INotifyPropertyChanged
 {
     public static Settings Instance { get; private set; } = new();
@@ -32,7 +31,6 @@ public sealed class Settings : INotifyPropertyChanged
 
     private DispatcherTimer? _saveTimer;
 
-    // Layout
     private AppBarEdge _edge = AppBarEdge.Bottom;
     public AppBarEdge Edge { get => _edge; set => Set(ref _edge, value); }
 
@@ -54,7 +52,6 @@ public sealed class Settings : INotifyPropertyChanged
     private string _theme = "Black";
     public string Theme { get => _theme; set => Set(ref _theme, value); }
 
-    // Task buttons
     private CombineMode _combine = CombineMode.Always;
     public CombineMode Combine { get => _combine; set => Set(ref _combine, value); }
 
@@ -82,7 +79,6 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _winNumberHotkeys = true;
     public bool WinNumberHotkeys { get => _winNumberHotkeys; set => Set(ref _winNumberHotkeys, value); }
 
-    /// <summary>Pinned apps in display order, as launch paths (see <see cref="Tasks.Apps"/>).</summary>
     public ObservableCollection<string> Pinned { get; set; } = new();
 
     private bool _pinsImported;
@@ -91,14 +87,12 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _windowsSettingsImported;
     public bool WindowsSettingsImported { get => _windowsSettingsImported; set => Set(ref _windowsSettingsImported, value); }
 
-    // Magnify task icons under the mouse, macOS Dock style.
     private bool _magnifyOnHover;
     public bool MagnifyOnHover { get => _magnifyOnHover; set => Set(ref _magnifyOnHover, value); }
 
     private MagnifyStrength _magnifyStrength = MagnifyStrength.Medium;
     public MagnifyStrength MagnifyStrength { get => _magnifyStrength; set => Set(ref _magnifyStrength, value); }
 
-    // Shell buttons
     private bool _showStart = true;
     public bool ShowStart { get => _showStart; set => Set(ref _showStart, value); }
 
@@ -108,8 +102,17 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _winKeyOpensStart = true;
     public bool WinKeyOpensStart { get => _winKeyOpensStart; set => Set(ref _winKeyOpensStart, value); }
 
+    private StartIcon _startIcon = StartIcon.Windows;
+    public StartIcon StartIcon { get => _startIcon; set => Set(ref _startIcon, value); }
+
     private bool _showSearch = true;
     public bool ShowSearch { get => _showSearch; set => Set(ref _showSearch, value); }
+
+    private SearchIcon _searchIcon = SearchIcon.Magnifier;
+    public SearchIcon SearchIcon { get => _searchIcon; set => Set(ref _searchIcon, value); }
+
+    private SearchAction _searchAction = SearchAction.DuskBarSearch;
+    public SearchAction SearchAction { get => _searchAction; set => Set(ref _searchAction, value); }
 
     private bool _showTaskView = true;
     public bool ShowTaskView { get => _showTaskView; set => Set(ref _showTaskView, value); }
@@ -120,11 +123,9 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _showCopilot;
     public bool ShowCopilot { get => _showCopilot; set => Set(ref _showCopilot, value); }
 
-    // Right side
     private bool _showTray = true;
     public bool ShowTray { get => _showTray; set => Set(ref _showTray, value); }
 
-    /// <summary>Tray icon identifiers that always show; the rest go to the overflow menu.</summary>
     public ObservableCollection<string> PinnedTrayIcons { get; set; } = new();
 
     private bool _systemIconsOpenQuickSettings = true;
@@ -148,11 +149,8 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _peekDesktop;
     public bool PeekDesktop { get => _peekDesktop; set => Set(ref _peekDesktop, value); }
 
-    // Launcher
-    /// <summary>App ids pinned in the Start launcher.</summary>
     public ObservableCollection<string> LauncherPinned { get; set; } = new();
 
-    // App
     private bool _runAtStartup;
     public bool RunAtStartup { get => _runAtStartup; set => Set(ref _runAtStartup, value); }
 
@@ -169,7 +167,6 @@ public sealed class Settings : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            // A broken file must not stop the bar; keep it aside so the user's edits aren't lost.
             Log.Error("settings.json unreadable, using defaults", ex);
             File.Copy(AppPaths.SettingsFile, AppPaths.SettingsFile + ".broken", true);
             Instance = new Settings();

@@ -10,11 +10,6 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Tasks;
 
-/// <summary>
-/// Everything about apps as the shell sees them. An app is named by its launch path: a file
-/// (.lnk / .exe) or "shell:AppsFolder\&lt;id&gt;", the same ids the Start menu uses.
-/// Pins in settings store launch paths; this resolves them to identities, names, icons and launches.
-/// </summary>
 internal static partial class Apps
 {
     public const string AppsFolderPrefix = @"shell:AppsFolder\";
@@ -31,7 +26,6 @@ internal static partial class Apps
             string aumid = w.AppUserModelID;
             if (string.IsNullOrEmpty(aumid))
             {
-                // Packaged desktop apps (Terminal, etc.) carry their AUMID on the process, not the window.
                 aumid = ShellHelper.GetAppUserModelIdForHandle(w.Handle);
             }
 
@@ -63,7 +57,6 @@ internal static partial class Apps
         return identity;
     }
 
-    /// <summary>The launch path that starts a new instance of the app that owns this window.</summary>
     public static string LaunchPathOf(ApplicationWindow window)
     {
         AppIdentity app = IdentityOf(window);
@@ -109,7 +102,6 @@ internal static partial class Apps
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            // The user cancelled the UAC prompt.
         }
         catch (Exception ex)
         {
@@ -129,7 +121,6 @@ internal static partial class Apps
         }
     }
 
-    /// <summary>Taskbar pins Windows already had, so DuskBar starts with the same apps.</summary>
     public static IEnumerable<string> WindowsTaskbarPins()
     {
         string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -137,7 +128,6 @@ internal static partial class Apps
         return Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.lnk").OrderBy(f => f) : [];
     }
 
-    // Desktop apps without their own AUMID appear in AppsFolder as "{KnownFolderGuid}\relative\path.exe".
     [GeneratedRegex(@"^\{(?<guid>[0-9A-Fa-f-]{36})\}\\(?<rest>.+)$")]
     private static partial Regex KnownFolderPathRegex();
 

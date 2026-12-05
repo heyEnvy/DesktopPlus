@@ -13,17 +13,13 @@ using ManagedShell.Interop;
 
 namespace DuskBar.Bar;
 
-/// <summary>
-/// Owns the bars: one per monitor (or primary only), reopened when displays, Explorer,
-/// or settings that need a new window change. Also routes Start and Win-key input.
-/// Display/Explorer-restart handling adapted from RetroBar (Apache-2.0), see NOTICE.
-/// </summary>
 internal sealed class BarManager : IDisposable
 {
     private readonly ShellManager _shell;
     private readonly List<Taskbar> _bars = new();
     private readonly WinKeyHook _keys;
     private readonly StartLauncher _launcher = new();
+    private SearchWindow? _search;
     private readonly ExplorerRestartWatcher _explorerWatcher;
     private List<AppBarScreen> _screens = new();
     private bool _displayCheckQueued;
@@ -68,7 +64,12 @@ internal sealed class BarManager : IDisposable
         }
     }
 
-    /// <summary>Called by a bar when a fullscreen app appears or leaves its monitor.</summary>
+    public void OpenSearch(Taskbar from)
+    {
+        _search ??= new SearchWindow();
+        _search.Toggle(from);
+    }
+
     public void OnFullScreenChanged()
     {
         UpdateKeyHook();
@@ -86,7 +87,6 @@ internal sealed class BarManager : IDisposable
             return;
         }
 
-        // Display changes arrive as a burst of messages; check once after they settle.
         _displayCheckQueued = true;
         Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
@@ -125,7 +125,6 @@ internal sealed class BarManager : IDisposable
         }
     }
 
-    // A window's transparency can't change after it opens.
     private void ReopenIfTransparencyChanged()
     {
         if (_transparency != Taskbar.NeedsTransparency())
@@ -159,7 +158,7 @@ internal sealed class BarManager : IDisposable
         try
         {
             ReopenBars();
-            // A fresh task list drops windows that belonged to the old Explorer.
+
             _shell.Tasks.Dispose();
             _shell.Tasks.Initialize(true);
         }
@@ -202,16 +201,13 @@ internal sealed class BarManager : IDisposable
 
     private bool DisplaysChanged()
     {
-        App.Shell.FullScreenHelper.NotifyScreensChanged(); // also resets the WinForms screen cache
+        App.Shell.FullScreenHelper.NotifyScreensChanged();
         var current = AppBarScreen.FromAllScreens();
         return current.Count != _screens.Count || current.Where((s, i) =>
             s.Bounds != _screens[i].Bounds || s.DeviceName != _screens[i].DeviceName ||
             s.Primary != _screens[i].Primary || s.HMonitor != _screens[i].HMonitor).Any();
     }
 
-    // WinForms caches the screen list forever; clear it so new monitors are seen.
-
-    /// <summary>Listens for "TaskbarCreated", which Explorer broadcasts when it restarts.</summary>
     private sealed class ExplorerRestartWatcher : IDisposable
     {
         private static readonly int TaskbarCreated = NativeMethods.RegisterWindowMessage("TaskbarCreated");

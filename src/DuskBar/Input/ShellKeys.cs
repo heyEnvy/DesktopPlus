@@ -2,14 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace DuskBar.Input;
 
-/// <summary>Sends Windows shortcuts (Win+W, ...) to open shell panels DuskBar doesn't rebuild.</summary>
 internal static class ShellKeys
 {
     public const ushort LWin = 0x5B;
     public const ushort W = 0x57;
     public const ushort Space = 0x20;
 
-    /// <summary>An unassigned key; pressing it between Win down and up stops Windows opening Start.</summary>
     public const ushort MaskKey = 0xE8;
 
     private const uint InputKeyboard = 1;
@@ -31,7 +29,6 @@ internal static class ShellKeys
 
     public static void Tap(ushort key) => SendInput(2, [Key(key, 0), Key(key, KeyUp)], Marshal.SizeOf<INPUT>());
 
-    // The Win keys are extended keys; without the flag some apps see a different key.
     private static INPUT Key(ushort vk, uint flags) => new()
     {
         type = InputKeyboard,
@@ -50,7 +47,6 @@ internal static class ShellKeys
         public IntPtr dwExtraInfo;
     }
 
-    // Sized to the largest union member (MOUSEINPUT) so Marshal.SizeOf matches what SendInput expects.
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     private struct INPUT
     {

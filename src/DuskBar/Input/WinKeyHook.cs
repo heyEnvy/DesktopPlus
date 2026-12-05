@@ -3,11 +3,6 @@ using System.Windows.Threading;
 
 namespace DuskBar.Input;
 
-/// <summary>
-/// Low-level keyboard hook for Win (alone → DuskBar Start) and Win+1..9 / Shift+Win+1..9 (task buttons).
-/// Every keypress on the system passes through it, so it lives on its own thread (never waits on the UI)
-/// and is fully uninstalled while a fullscreen app runs, so it cannot add input lag to games.
-/// </summary>
 internal sealed class WinKeyHook : IDisposable
 {
     private const int WH_KEYBOARD_LL = 13;
@@ -28,22 +23,19 @@ internal sealed class WinKeyHook : IDisposable
     public WinKeyHook(Dispatcher ui)
     {
         _ui = ui;
-        _proc = HookCallback; // Held in a field so the GC never collects the delegate Windows calls.
+        _proc = HookCallback;
         _thread = new Thread(Run) { IsBackground = true, Name = "DuskBar key hook" };
         _thread.Start();
         _ready.Wait();
     }
 
-    /// <summary>Raised on the UI thread when Win is pressed and released alone.</summary>
     public event Action? WinAlone;
 
-    /// <summary>Raised on the UI thread for Win+1..9 (index 0..8); the flag is true when Shift was held.</summary>
     public event Action<int, bool>? WinNumber;
 
     public volatile bool HandleWinAlone;
     public volatile bool HandleWinNumbers;
 
-    /// <summary>Installs or removes the hook. Cheap to call repeatedly.</summary>
     public void SetActive(bool active)
     {
         if (active != _installed)
@@ -62,7 +54,7 @@ internal sealed class WinKeyHook : IDisposable
     private void Run()
     {
         _threadId = GetCurrentThreadId();
-        PeekMessage(out _, IntPtr.Zero, 0, 0, 0); // Creates this thread's message queue before anyone posts to it.
+        PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
         _ready.Set();
 
         while (GetMessage(out MSG msg, IntPtr.Zero, 0, 0) > 0)
@@ -95,7 +87,6 @@ internal sealed class WinKeyHook : IDisposable
         var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
         if ((key.flags & LLKHF_INJECTED) != 0)
         {
-            // Our own SendInput (and other tools'): never interpret.
             return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
         }
 
@@ -118,8 +109,6 @@ internal sealed class WinKeyHook : IDisposable
             bool alone = !_combo && HandleWinAlone;
             if (alone || _swallowWinUp)
             {
-                // Windows opens Start when Win goes up with no key seen in between. Hide this Win-up
-                // and replay it after a dummy key, so Windows Start stays shut.
                 ShellKeys.Tap(ShellKeys.MaskKey);
                 ShellKeys.SendUp((ushort)key.vkCode);
                 if (alone)
@@ -139,7 +128,7 @@ internal sealed class WinKeyHook : IDisposable
                 int index = (int)key.vkCode - VK_1;
                 _ui.BeginInvoke(() => WinNumber?.Invoke(index, shift));
                 _swallowWinUp = true;
-                return 1; // Explorer never sees it.
+                return 1;
             }
         }
 

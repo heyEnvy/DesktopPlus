@@ -13,11 +13,6 @@ using ShellNotifyIcon = ManagedShell.WindowsTray.NotifyIcon;
 
 namespace DuskBar.Bar;
 
-/// <summary>
-/// The notification area: pinned icons inline, the rest behind a chevron. Mouse input is forwarded
-/// to the owning app exactly as Explorer would, so app menus and flyouts behave normally.
-/// Mouse forwarding adapted from RetroBar (Apache-2.0), see NOTICE.
-/// </summary>
 public sealed class TrayArea : UserControl
 {
     private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal };
@@ -46,7 +41,6 @@ public sealed class TrayArea : UserControl
         popupPanel.SetResourceReference(StyleProperty, "PopupPanelStyle");
         _overflow = new Popup { Child = popupPanel, PlacementTarget = _chevron, AllowsTransparency = true, StaysOpen = false };
 
-        // Before an icon handles a click, tell apps where the tray is so their menus open next to it.
         _row.PreviewMouseDown += (_, _) => SetTrayHost();
         popupPanel.PreviewMouseDown += (_, _) => SetTrayHost();
 
@@ -83,7 +77,6 @@ public sealed class TrayArea : UserControl
         _overflow.Placement = Taskbar.PopupPlacement;
     }
 
-    /// <summary>Tells apps where the tray is, so their menus and flyouts open next to it.</summary>
     private void SetTrayHost()
     {
         if (_host?.Screen.Primary == true && _area != null)
@@ -101,7 +94,6 @@ public sealed class TrayArea : UserControl
 
     private DataTemplate IconTemplate() => new() { VisualTree = new FrameworkElementFactory(typeof(TrayIconView)) };
 
-    /// <summary>One tray icon.</summary>
     private sealed class TrayIconView : Border
     {
         private const int AppCommandVolumeDown = 0x90000;
@@ -127,7 +119,6 @@ public sealed class TrayArea : UserControl
                     return;
                 }
 
-                // Apps call Shell_NotifyIconGetRect to place their flyouts; give them this icon's spot.
                 Point location = PointToScreen(new Point(0, 0));
                 double dpi = PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1;
                 Icon.Placement = new NativeMethods.Rect
@@ -172,7 +163,6 @@ public sealed class TrayArea : UserControl
             e.Handled = true;
             if (e.ChangedButton == MouseButton.Left && IsSystemIcon && Settings.Instance.SystemIconsOpenQuickSettings)
             {
-                // Wi-Fi, volume and battery open Windows 11 Quick Settings (Win+A).
                 ShellHelper.ShowActionCenter();
                 return;
             }

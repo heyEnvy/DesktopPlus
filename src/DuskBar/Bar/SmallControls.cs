@@ -10,7 +10,6 @@ using ManagedShell.Interop;
 
 namespace DuskBar.Bar;
 
-/// <summary>Base for the small bar buttons: themed button chrome, created in code.</summary>
 public abstract class BarButton : Button
 {
     protected BarButton()
@@ -31,7 +30,6 @@ public abstract class BarButton : Button
     }
 }
 
-/// <summary>Time and date. Click opens the Windows notification center and calendar.</summary>
 public sealed class ClockButton : BarButton
 {
     private readonly TextBlock _time = Text("BarTextStyle");
@@ -51,7 +49,7 @@ public sealed class ClockButton : BarButton
         ContextMenu = new ContextMenu();
         ContextMenu.Items.Add(TaskButton.Item("Adjust date and time", () => Apps.Launch("ms-settings:dateandtime")));
         ContextMenu.Items.Add(TaskButton.Item("Notification settings", () => Apps.Launch("ms-settings:notifications")));
-        // Subscribe only while on a bar, so closed bars don't stay rooted by the static Settings.
+
         Loaded += (_, _) => Settings.Instance.PropertyChanged += Settings_PropertyChanged;
         Unloaded += (_, _) => Settings.Instance.PropertyChanged -= Settings_PropertyChanged;
         ToolTipOpening += (_, _) => ToolTip = DateTime.Now.ToString("D", CultureInfo.CurrentCulture);
@@ -66,7 +64,6 @@ public sealed class ClockButton : BarButton
         }
     }
 
-    // Runs only while visible: behind a fullscreen game the bar content is hidden and the timer stops.
     protected override void OnVisibilityChanged(bool visible)
     {
         if (visible)
@@ -89,7 +86,6 @@ public sealed class ClockButton : BarButton
         _date.Text = now.ToString(format.ShortDatePattern);
         _date.Visibility = Settings.Instance.ShowDate ? Visibility.Visible : Visibility.Collapsed;
 
-        // Wake exactly at the next second or minute boundary instead of polling.
         long unit = (seconds ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1)).Ticks;
         _timer.Interval = TimeSpan.FromTicks(unit - now.Ticks % unit) + TimeSpan.FromMilliseconds(20);
         if (IsVisible)
@@ -99,7 +95,6 @@ public sealed class ClockButton : BarButton
     }
 }
 
-/// <summary>Input language (ENG, ...). Shown only when more than one layout is installed. Click = Win+Space.</summary>
 public sealed class LanguageIndicator : BarButton
 {
     private readonly TextBlock _label = Text("BarTextStyle");
@@ -134,7 +129,7 @@ public sealed class LanguageIndicator : BarButton
             _label.Text = layout.ThreeLetterName;
             ToolTip = layout.NativeName;
             bool several = KeyboardLayoutHelper.GetKeyboardLayoutList().Count > 1;
-            // Shrink to nothing rather than collapse, so the timer keeps watching for a second layout.
+
             _label.Visibility = several ? Visibility.Visible : Visibility.Collapsed;
             MinWidth = several ? 36 : 0;
             Width = several ? double.NaN : 0;
@@ -154,7 +149,6 @@ public sealed class LanguageIndicator : BarButton
     }
 }
 
-/// <summary>Thin strip at the end of the bar. Click toggles the desktop; optional hover peek.</summary>
 public sealed class ShowDesktopButton : BarButton
 {
     private const int ToggleDesktopCommand = 407;

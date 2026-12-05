@@ -7,21 +7,17 @@ using System.Windows.Media.Media3D;
 
 namespace DuskBar.Glass;
 
-/// <summary>
-/// Refracts a captured backdrop through a rounded "slab" of glass: clear in the middle, bending light
-/// strongly at the rim (where it pulls in what lies just outside the shape), with a slight color split,
-/// a specular edge and a tint. The element's own content is only a fallback for GPUs without ps_3_0.
-/// </summary>
 internal sealed class LiquidGlassEffect : ShaderEffect
 {
     private const string Hlsl = """
         sampler2D Input : register(s0);
         sampler2D Backdrop : register(s1);
-        float4 Shape : register(c0);    // glass width, height, corner radius, bezel width (DIPs)
-        float4 Map : register(c1);      // backdrop uv = Map.xy + panel uv * Map.zw
-        float4 Optics : register(c2);   // refraction (DIPs), color split, highlight, frost (DIPs)
-        float4 Tint : register(c3);     // rgb + strength in a
-        float4 Element : register(c4);  // element width, height, glass center offset x, y (DIPs)
+        float4 Shape : register(c0);
+        float4 Map : register(c1);
+        float4 Optics : register(c2);
+        float4 Tint : register(c3);
+        float4 Element : register(c4);
+        float4 Grade : register(c5);
 
         float box(float2 p, float2 b, float r)
         {
@@ -43,30 +39,35 @@ internal sealed class LiquidGlassEffect : ShaderEffect
             float d = box(p, hs, r);
             float alpha = saturate(0.5 - d);
 
-            // Outward normal of the shape, and how deep into the bezel this pixel sits.
             float2 n = float2(box(p + float2(1, 0), hs, r) - box(p - float2(1, 0), hs, r),
                               box(p + float2(0, 1), hs, r) - box(p - float2(0, 1), hs, r));
             n = n / max(length(n), 0.0001);
-            float depth = saturate(-d / max(Shape.w, 0.001));
-            float rim = pow(1 - depth, 3);
 
-            // Rim pixels look outward: the glass edge bends in what lies just beyond it.
-            float2 bend = n * rim * Optics.x / size;
+            float k = 1 - saturate(-d / max(Shape.w, 0.001));
+            float slope = min(k / sqrt(max(1 - k * k, 0.01)), 4);
+
+            float2 bend = -n * (slope / 4) * Optics.x / size;
             float2 frost = Optics.w / size;
-            float3 c;
-            c.r = sampleAt(uv + bend * (1 + Optics.y)).r;
-            c.g = sampleAt(uv + bend).g;
-            c.b = sampleAt(uv + bend * (1 - Optics.y)).b;
-            c = (c * 2
-                 + sampleAt(uv + bend + float2(frost.x, 0)) + sampleAt(uv + bend - float2(frost.x, 0))
-                 + sampleAt(uv + bend + float2(0, frost.y)) + sampleAt(uv + bend - float2(0, frost.y))) / 6;
+            float3 sharp;
+            sharp.r = sampleAt(uv + bend * (1 + Optics.y)).r;
+            sharp.g = sampleAt(uv + bend).g;
+            sharp.b = sampleAt(uv + bend * (1 - Optics.y)).b;
+            float3 blur = (sampleAt(uv + bend + float2(frost.x, frost.y)) + sampleAt(uv + bend - float2(frost.x, frost.y))
+                         + sampleAt(uv + bend + float2(frost.x, -frost.y)) + sampleAt(uv + bend - float2(frost.x, -frost.y))) / 4;
+            float3 c = lerp(blur, sharp, 0.35 + 0.4 * k);
 
+            float lum = dot(c, float3(0.299, 0.587, 0.114));
+            c = lerp(lum.xxx, c, 1 + Grade.x) * (1 + Grade.y);
             c = lerp(c, Tint.rgb, Tint.a);
 
-            // Light from the top left: a bright specular edge there, a fainter one opposite.
+            float3 normal = normalize(float3(n * slope, 1));
+            float fresnel = pow(1 - normal.z, 3);
+            c = lerp(c, float3(1, 1, 1), fresnel * 0.22 * Optics.z);
+
             float facing = dot(n, normalize(float2(-0.6, -0.8)));
-            float spec = (pow(saturate(facing), 3) + 0.35 * pow(saturate(-facing), 3)) * pow(1 - depth, 10);
-            c += Optics.z * spec;
+            float lit = 0.35 + 0.65 * saturate(facing) + 0.25 * saturate(-facing);
+            float stroke = saturate(1 - abs(d + 1.2) / 1.0);
+            c += Optics.z * lit * (0.55 * stroke + 0.12 * pow(k, 6));
 
             return float4(saturate(c) * alpha, alpha);
         }
@@ -80,10 +81,10 @@ internal sealed class LiquidGlassEffect : ShaderEffect
     public static readonly DependencyProperty MapProperty = Constant(nameof(Map), 1);
     public static readonly DependencyProperty OpticsProperty = Constant(nameof(Optics), 2);
     public static readonly DependencyProperty ElementProperty = Constant(nameof(Element), 4);
+    public static readonly DependencyProperty GradeProperty = Constant(nameof(Grade), 5);
     public static readonly DependencyProperty TintProperty = DependencyProperty.Register(
         nameof(Tint), typeof(Color), typeof(LiquidGlassEffect), new UIPropertyMetadata(Colors.Transparent, PixelShaderConstantCallback(3)));
 
-    /// <summary>Null when the shader can't run here (no ps_3_0 GPU, or the compiler failed).</summary>
     public static LiquidGlassEffect? TryCreate()
     {
         if (!RenderCapability.IsPixelShaderVersionSupported(3, 0))
@@ -113,6 +114,7 @@ internal sealed class LiquidGlassEffect : ShaderEffect
         UpdateShaderValue(OpticsProperty);
         UpdateShaderValue(TintProperty);
         UpdateShaderValue(ElementProperty);
+        UpdateShaderValue(GradeProperty);
     }
 
     public Brush Input { get => (Brush)GetValue(InputProperty); set => SetValue(InputProperty, value); }
@@ -127,13 +129,14 @@ internal sealed class LiquidGlassEffect : ShaderEffect
 
     public Point4D Element { get => (Point4D)GetValue(ElementProperty); set => SetValue(ElementProperty, value); }
 
+    public Point4D Grade { get => (Point4D)GetValue(GradeProperty); set => SetValue(GradeProperty, value); }
+
     public Color Tint { get => (Color)GetValue(TintProperty); set => SetValue(TintProperty, value); }
 
     private static DependencyProperty Constant(string name, int register) =>
         DependencyProperty.Register(name, typeof(Point4D), typeof(LiquidGlassEffect), new UIPropertyMetadata(default(Point4D), PixelShaderConstantCallback(register)));
 
-    // Compiled at startup with Windows' own d3dcompiler_47.dll, so the HLSL above is the only source.
-    private static PixelShader Compile()
+    internal static PixelShader Compile()
     {
         byte[] source = Encoding.ASCII.GetBytes(Hlsl);
         int hr = D3DCompile(source, (nuint)source.Length, "LiquidGlass", IntPtr.Zero, IntPtr.Zero, "main", "ps_3_0",

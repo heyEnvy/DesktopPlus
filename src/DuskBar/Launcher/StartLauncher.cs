@@ -2,7 +2,6 @@ using DuskBar.Bar;
 
 namespace DuskBar.Launcher;
 
-/// <summary>Opens and closes the single launcher window.</summary>
 internal sealed class StartLauncher
 {
     private LauncherWindow? _window;
@@ -12,7 +11,6 @@ internal sealed class StartLauncher
     {
         _window ??= CreateWindow();
 
-        // Clicking Start while open first deactivates (hides) the window; don't reopen it on the same click.
         if (_window.IsVisible || DateTime.Now - _hiddenAt < TimeSpan.FromMilliseconds(250))
         {
             _window.Hide();

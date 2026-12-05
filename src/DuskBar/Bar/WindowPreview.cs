@@ -15,14 +15,8 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Bar;
 
-/// <summary>
-/// The popup above a task button: live DWM thumbnails (or a title list when thumbnails are off).
-/// Hover opens it and leaving closes it; a click on a multi-window button opens it "sticky".
-/// Only one is open at a time.
-/// </summary>
 internal sealed class WindowPreview
 {
-
     private static WindowPreview? _current;
 
     private readonly FrameworkElement _anchor;
@@ -42,7 +36,7 @@ internal sealed class WindowPreview
             PlacementTarget = anchor,
             Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = Place,
-            // Layered (transparent) windows can't host DWM thumbnails; Windows 11 rounds the corners instead.
+
             AllowsTransparency = false,
             StaysOpen = !sticky,
             Focusable = false,
@@ -59,7 +53,6 @@ internal sealed class WindowPreview
         _model.Windows.CollectionChanged += Windows_CollectionChanged;
         _popup.Child = BuildContent();
     }
-
 
     public static void Show(FrameworkElement anchor, TaskButtonModel model, AppBarEdge edge, bool sticky)
     {
@@ -80,7 +73,6 @@ internal sealed class WindowPreview
 
     public static void CloseCurrent() => _current?.Close();
 
-    /// <summary>Hover left the button: close soon unless the pointer moved into the popup.</summary>
     public static void AnchorLeft(TaskButtonModel model)
     {
         if (_current?._model == model)
@@ -172,7 +164,6 @@ internal sealed class WindowPreview
         double width = Theme("ThumbnailWidth", 200.0);
         if (thumbnails)
         {
-            // Placeholder the DWM thumbnail is drawn over.
             var host = new Border { Width = width, Height = Theme("ThumbnailHeight", 120.0), Margin = new Thickness(0, 6, 0, 0), Tag = window };
             body.Children.Add(host);
         }
@@ -215,7 +206,6 @@ internal sealed class WindowPreview
             DwmQueryThumbnailSourceSize(thumb, out PSIZE size);
             Point origin = host.TransformToAncestor((Visual)_popup.Child).Transform(new Point(0, 0));
 
-            // Fit the window into the placeholder keeping its aspect ratio, centered.
             double boxW = host.ActualWidth * dpi, boxH = host.ActualHeight * dpi;
             double scale = size.x > 0 && size.y > 0 ? Math.Min(1, Math.Min(boxW / size.x, boxH / size.y)) : 1;
             double w = size.x * scale, h = size.y * scale;
@@ -260,7 +250,6 @@ internal sealed class WindowPreview
         }
     }
 
-    // Centers the popup on the button, on the side away from the screen edge, with a small gap.
     private CustomPopupPlacement[] Place(Size popup, Size target, Point offset)
     {
         const double gap = 8;

@@ -14,7 +14,6 @@ using ManagedShell.Interop;
 
 namespace DuskBar.Bar;
 
-/// <summary>One bar on one monitor. Layout and visibility follow settings live.</summary>
 public partial class Taskbar : AppBarWindow
 {
     private readonly BarManager _manager;
@@ -23,7 +22,6 @@ public partial class Taskbar : AppBarWindow
     private bool _usesBackdrop;
     private bool _gamePaused;
 
-    // Debug aid: refract the screen just past the bar instead of under it, and stay visible in screenshots.
     private static readonly bool GlassDebug = Environment.GetEnvironmentVariable("DUSKBAR_GLASS_DEBUG") == "1";
 
     internal Taskbar(BarManager manager, ShellManager shell, AppBarScreen screen)
@@ -66,11 +64,11 @@ public partial class Taskbar : AppBarWindow
         {
             if (e.PropertyName == nameof(Orientation))
             {
+                ApplyVisibility();
                 UpdateLayoutAndCapacity();
             }
         };
 
-        // Right-click on Start opens the Windows power-user menu (Win+X), as on the Windows taskbar.
         StartButton.ContextMenuOpening += (_, e) =>
         {
             e.Handled = true;
@@ -126,17 +124,12 @@ public partial class Taskbar : AppBarWindow
         }
     }
 
-    /// <summary>Re-reads theme sizes after a theme change.</summary>
     internal void OnThemeChanged()
     {
         ApplyMaterial();
         SetThickness();
     }
 
-    /// <summary>
-    /// Theme layout and material. "Dock" floats the zones as pills over a clear view of the screen;
-    /// "Glass" turns the bar (or the pills) into liquid glass. Both read the live screen behind the bar.
-    /// </summary>
     private void ApplyMaterial()
     {
         bool dock = ThemeManager.Get("BarLayout", "Full") == "Dock";
@@ -157,10 +150,6 @@ public partial class Taskbar : AppBarWindow
         UpdateLayoutAndCapacity();
     }
 
-    /// <summary>
-    /// While any fullscreen app runs (on any monitor), every bar stops capturing and drops its
-    /// capture exclusion, so nothing ticks during a game and anti-cheat sees an ordinary window.
-    /// </summary>
     internal void PauseGlassForGame(bool paused)
     {
         _gamePaused = paused;
@@ -172,7 +161,6 @@ public partial class Taskbar : AppBarWindow
         bool active = _usesBackdrop && !_gamePaused;
         IntPtr hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
 
-        // Exclusion goes on before capture starts and off after it stops: the bar must never refract itself.
         if (!active)
         {
             _backdrop.Running = false;
@@ -186,7 +174,6 @@ public partial class Taskbar : AppBarWindow
         _backdrop.Running = active && Surface.IsVisible;
     }
 
-    /// <summary>The bar's screen rectangle plus room for glass to bend in from around it.</summary>
     private void UpdateBackdropArea()
     {
         if (!_usesBackdrop)
@@ -216,7 +203,6 @@ public partial class Taskbar : AppBarWindow
         _backdrop.SetArea(new Int32Rect(left, top, right - left, bottom - top), offset);
     }
 
-    // A full-width bar's glass only has an edge on the side facing the screen; the others run off-screen.
     private Thickness OpenSides() => AppBarEdge switch
     {
         AppBarEdge.Top => new Thickness(1, 1, 1, 0),
@@ -225,7 +211,6 @@ public partial class Taskbar : AppBarWindow
         _ => new Thickness(0, 1, 1, 1),
     };
 
-    // Auto-hide slides the surface off-screen without hiding it.
     private bool IsSlidAway() =>
         Surface.RenderTransform is System.Windows.Media.TranslateTransform t && Math.Abs(t.X) + Math.Abs(t.Y) > 2;
 
@@ -248,6 +233,14 @@ public partial class Taskbar : AppBarWindow
         Language.Visibility = Show(s.ShowLanguage);
         Clock.Visibility = Show(s.ShowClock);
         ShowDesktop.Visibility = Show(s.ShowDesktopButton);
+
+        ShellIcons.StyleStart(StartLogo, s.StartIcon);
+
+        SearchIcon search = s.SearchIcon == SearchIcon.SearchBox && Orientation == Orientation.Vertical ? SearchIcon.Magnifier : s.SearchIcon;
+        SearchGlyph.Visibility = Show(search == SearchIcon.Magnifier);
+        SearchSparkle.Visibility = Show(search == SearchIcon.Sparkle);
+        SearchPill.Visibility = Show(search == SearchIcon.SearchBox);
+        SearchSparklePath.Data = ShellIcons.SparkleGeometry;
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -259,7 +252,7 @@ public partial class Taskbar : AppBarWindow
         Orientation flow = vertical ? Orientation.Vertical : Orientation.Horizontal;
 
         RightZone.Orientation = MainZone.Orientation = ShellButtons.Orientation = flow;
-        // Floating themes keep a gap between the pills and the bar's long edges.
+
         double gap = ThemeManager.Get("PillGap", 0.0);
         RightHost.HorizontalAlignment = vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         RightHost.VerticalAlignment = vertical ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
@@ -287,54 +280,79 @@ public partial class Taskbar : AppBarWindow
         double labeled = ThemeManager.Get("LabeledButtonWidth", 168.0) + 4;
         bool labels = !vertical && Settings.Instance.ShowLabels;
 
-        // Same rule as TaskButton: only running buttons carry a label.
         Tasks.SetSpace(available, b => labels && b.IsRunning ? labeled : icon, labels ? labeled : icon, icon);
     }
 
-    /// <summary>Dock-style magnification: icons near the mouse grow, falling off over about two neighbors.</summary>
+    private int _magnified = -1;
+
     private void Magnify(Point? mouse)
     {
-        if (!Settings.Instance.MagnifyOnHover && mouse != null)
+        bool vertical = Orientation == Orientation.Vertical;
+        var buttons = new List<(ContentPresenter Presenter, TaskButton Button)>();
+        for (int i = 0; i < TaskItems.Items.Count; i++)
+        {
+            if (TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is ContentPresenter presenter &&
+                System.Windows.Media.VisualTreeHelper.GetChildrenCount(presenter) > 0 &&
+                System.Windows.Media.VisualTreeHelper.GetChild(presenter, 0) is TaskButton taskButton)
+            {
+                buttons.Add((presenter, taskButton));
+            }
+        }
+
+        int hovered = -1;
+        if (mouse is Point m && Settings.Instance.MagnifyOnHover)
+        {
+            double best = double.MaxValue;
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                ContentPresenter p = buttons[i].Presenter;
+                Point center = p.TranslatePoint(new Point(p.ActualWidth / 2, p.ActualHeight / 2), TaskItems);
+                double distance = Math.Abs(vertical ? m.Y - center.Y : m.X - center.X);
+                if (distance < best)
+                {
+                    best = distance;
+                    hovered = i;
+                }
+            }
+        }
+
+        if (hovered == _magnified)
         {
             return;
         }
 
-        bool vertical = Orientation == Orientation.Vertical;
+        _magnified = hovered;
         double icon = ThemeManager.Get("TaskIconSize", 24.0);
         double button = ThemeManager.Get("ButtonWidth", 44.0);
         double thickness = vertical ? Root.ActualWidth : Root.ActualHeight;
-        double wanted = Settings.Instance.MagnifyStrength switch { MagnifyStrength.Subtle => 1.3, MagnifyStrength.Strong => 1.8, _ => 1.55 };
 
-        // Never wider than a button (no overlap) or taller than the bar (the window would clip it).
-        double max = Math.Max(1, Math.Min(wanted, Math.Min(button + 4, thickness - 4) / icon));
-        double range = button * 2.5;
-
-        for (int i = 0; i < TaskItems.Items.Count; i++)
+        double max = Math.Max(1, Math.Min(button + 4, thickness - 4) / icon);
+        for (int i = 0; i < buttons.Count; i++)
         {
-            if (TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is not ContentPresenter presenter ||
-                System.Windows.Media.VisualTreeHelper.GetChildrenCount(presenter) == 0 ||
-                System.Windows.Media.VisualTreeHelper.GetChild(presenter, 0) is not TaskButton taskButton)
-            {
-                continue;
-            }
-
-            double scale = 1;
-            if (mouse is Point m)
-            {
-                Point center = presenter.TranslatePoint(new Point(presenter.ActualWidth / 2, presenter.ActualHeight / 2), TaskItems);
-                double distance = Math.Abs(vertical ? m.Y - center.Y : m.X - center.X);
-                double t = Math.Min(distance / range, 1);
-                scale = 1 + (max - 1) * (Math.Cos(Math.PI * t) + 1) / 2;
-            }
-
-            taskButton.Magnify(scale, Root, animate: mouse == null);
+            buttons[i].Button.Magnify(Math.Min(max, MagnifyScale(i, hovered, Settings.Instance.MagnifyStrength)), Root);
         }
+    }
+
+    internal static double MagnifyScale(int index, int hovered, MagnifyStrength strength)
+    {
+        if (hovered < 0)
+        {
+            return 1;
+        }
+
+        (double top, double neighbor) = strength switch
+        {
+            MagnifyStrength.Subtle => (1.2, 1.05),
+            MagnifyStrength.Strong => (1.45, 1.12),
+            _ => (1.3, 1.08),
+        };
+        return Math.Abs(index - hovered) switch { 0 => top, 1 => neighbor, _ => 1 };
     }
 
     protected override void OnFullScreenEnter(FullScreenApp app)
     {
         base.OnFullScreenEnter(app);
-        // Behind a game nothing should draw or tick.
+
         IsFullScreenActive = true;
         Surface.Visibility = Visibility.Hidden;
         _manager.OnFullScreenChanged();
@@ -360,7 +378,6 @@ public partial class Taskbar : AppBarWindow
         return IntPtr.Zero;
     }
 
-    /// <summary>Where popups from the bar open: on the side away from the screen edge.</summary>
     internal static PlacementMode PopupPlacement => Settings.Instance.Edge switch
     {
         AppBarEdge.Top => PlacementMode.Bottom,
@@ -394,7 +411,17 @@ public partial class Taskbar : AppBarWindow
 
     private void StartButton_Click(object sender, RoutedEventArgs e) => _manager.OpenStart(this);
 
-    private void SearchButton_Click(object sender, RoutedEventArgs e) => ShellHelper.ShowStartSearchMenu();
+    private void SearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Settings.Instance.SearchAction == SearchAction.WindowsSearch)
+        {
+            ShellHelper.ShowStartSearchMenu();
+        }
+        else
+        {
+            _manager.OpenSearch(this);
+        }
+    }
 
     private void TaskViewButton_Click(object sender, RoutedEventArgs e) => ShellHelper.ShowWindowSwitcher();
 

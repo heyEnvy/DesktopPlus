@@ -1,10 +1,5 @@
 namespace DuskBar.Launcher;
 
-/// <summary>
-/// Ranks names against what the user typed. Pure, so it's unit tested.
-/// Order: exact, prefix, word prefix ("code" → "Visual Studio Code"), initials ("vsc"), substring.
-/// Keywords match one step below the name, and a trailing "settings" is optional ("display settings").
-/// </summary>
 public static class AppSearch
 {
     public static IReadOnlyList<T> Rank<T>(IEnumerable<T> items, Func<T, string> name, string query) =>
@@ -48,7 +43,6 @@ public static class AppSearch
             .ToList();
     }
 
-    // "display settings" also searches "display"; "settings" alone stays as typed.
     private static string? WithoutSettingsWord(string query)
     {
         foreach (string word in (string[])[" settings", " setting"])

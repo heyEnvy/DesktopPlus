@@ -62,8 +62,8 @@ public class TaskGroupingTests
     }
 
     [Theory]
-    [InlineData(3, 3)] // fits: one button per window
-    [InlineData(2, 2)] // full: combined per app
+    [InlineData(3, 3)]
+    [InlineData(2, 2)]
     public void WhenFull_combines_only_when_buttons_exceed_capacity(int capacity, int expectedSlots)
     {
         var slots = Build([], [("e1", Edge), ("e2", Edge), ("n1", Notepad)], CombineMode.WhenFull, capacity);

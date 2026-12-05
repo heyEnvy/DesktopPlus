@@ -30,7 +30,7 @@
                 </Grid>
                 <TextBlock x:Name="Label" Style="{DynamicResource BarTextStyle}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
             </StackPanel>
-            <!-- Progress, drawn just above the running indicator. -->
+
             <Grid x:Name="Progress" VerticalAlignment="Bottom" Height="3" Margin="6,0,6,5" Visibility="Collapsed">
                 <Border Background="{DynamicResource ProgressTrackBrush}" CornerRadius="1.5" />
                 <Border x:Name="ProgressFill" HorizontalAlignment="Left" CornerRadius="1.5" />

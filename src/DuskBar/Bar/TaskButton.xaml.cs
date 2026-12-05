@@ -11,7 +11,6 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Bar;
 
-/// <summary>Draws a <see cref="TaskButtonModel"/> and turns mouse input into its actions.</summary>
 public partial class TaskButton : UserControl
 {
     private const double MaxProgress = 65534;
@@ -56,17 +55,14 @@ public partial class TaskButton : UserControl
 
     private static AppBarEdge Edge => Settings.Instance.Edge;
 
-    /// <summary>
-    /// Grows the icon by <paramref name="scale"/> away from the screen edge, as far as the bar has room
-    /// (the bar window clips anything outside it).
-    /// </summary>
-    internal void Magnify(double scale, FrameworkElement bar, bool animate)
+    internal void Magnify(double scale, FrameworkElement bar)
     {
         double size = IconHost.ActualWidth;
         double grow = (scale - 1) * size / 2;
-        Point origin = IconHost.TranslatePoint(new Point(0, 0), bar);
 
-        // Room between the icon and the bar's far side, so it grows away from the screen edge.
+        Vector slot = System.Windows.Media.VisualTreeHelper.GetOffset(IconHost);
+        Point origin = Content.TranslatePoint(new Point(slot.X, slot.Y), bar);
+
         double room = Edge switch
         {
             AppBarEdge.Bottom => origin.Y,
@@ -78,27 +74,17 @@ public partial class TaskButton : UserControl
         double x = Edge switch { AppBarEdge.Left => shift, AppBarEdge.Right => -shift, _ => 0 };
         double y = Edge switch { AppBarEdge.Top => shift, AppBarEdge.Bottom => -shift, _ => 0 };
 
-        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleXProperty, scale, animate);
-        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleYProperty, scale, animate);
-        Animate(IconShift, System.Windows.Media.TranslateTransform.XProperty, x, animate);
-        Animate(IconShift, System.Windows.Media.TranslateTransform.YProperty, y, animate);
+        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleXProperty, scale);
+        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleYProperty, scale);
+        Animate(IconShift, System.Windows.Media.TranslateTransform.XProperty, x);
+        Animate(IconShift, System.Windows.Media.TranslateTransform.YProperty, y);
     }
 
-    private static void Animate(System.Windows.Media.Animation.Animatable target, DependencyProperty property, double to, bool animate)
-    {
-        if (animate)
-        {
-            target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(150))
-            {
-                EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
-            });
-        }
-        else
-        {
-            target.BeginAnimation(property, null);
-            target.SetValue(property, to);
-        }
-    }
+    private static readonly System.Windows.Media.Animation.IEasingFunction MagnifyEase =
+        new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+
+    private static void Animate(System.Windows.Media.Animation.Animatable target, DependencyProperty property, double to) =>
+        target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(140)) { EasingFunction = MagnifyEase });
 
     private void Attach(TaskButtonModel? model)
     {
@@ -156,7 +142,6 @@ public partial class TaskButton : UserControl
             Btn.ClearValue(WidthProperty);
         }
 
-        // Thumbnails replace the tooltip for running apps.
         Btn.ToolTip = s.ShowThumbnails && _model.IsRunning ? null : _model.Title;
 
         Indicator.Visibility = _model.IsRunning ? Visibility.Visible : Visibility.Hidden;
@@ -201,7 +186,6 @@ public partial class TaskButton : UserControl
         });
     }
 
-    // Windows asks the taskbar where a window's button is, to aim the minimize animation.
     private void TrackButtonRects()
     {
         foreach (ApplicationWindow w in _model!.Windows)
@@ -259,7 +243,6 @@ public partial class TaskButton : UserControl
         }
     }
 
-    /// <summary>Win+number and keyboard use: same as a click.</summary>
     internal static void Invoke(TaskButtonModel model, bool newInstance)
     {
         if (newInstance)
@@ -268,7 +251,6 @@ public partial class TaskButton : UserControl
         }
         else if (model.Windows.Count > 1)
         {
-            // Repeated Win+number cycles through the app's windows.
             int active = model.Windows.ToList().FindIndex(w => w.State == ApplicationWindow.WindowState.Active);
             model.Windows[(active + 1) % model.Windows.Count].BringToFront();
         }
@@ -364,7 +346,6 @@ public partial class TaskButton : UserControl
 
     private void Btn_DragLeave(object sender, DragEventArgs e) => _dragTimer.Stop();
 
-    // Dropping files on a button opens them with that app, like the Windows taskbar.
     private void Btn_Drop(object sender, DragEventArgs e)
     {
         _dragTimer.Stop();

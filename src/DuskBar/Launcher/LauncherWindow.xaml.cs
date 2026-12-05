@@ -4,7 +4,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using DuskBar.Bar;
 using DuskBar.Config;
-using DuskBar.Input;
 using DuskBar.Tasks;
 using ManagedShell.AppBar;
 using ManagedShell.Common.Helpers;
@@ -13,8 +12,6 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Launcher;
 
-/// <summary>An app in the launcher. <see cref="Item"/> loads its icon lazily for the bindings.</summary>
-/// <summary>A launcher entry: an installed app (with its shell item), or a settings page (no item).</summary>
 public sealed record LauncherApp(string Name, string LaunchPath, ShellItem? Item, IReadOnlyList<string> Keywords)
 {
     public LauncherApp(string name, string launchPath, ShellItem item) : this(name, launchPath, item, []) { }
@@ -22,18 +19,8 @@ public sealed record LauncherApp(string Name, string LaunchPath, ShellItem? Item
     public bool IsSetting => Item == null;
 }
 
-/// <summary>
-/// DuskBar's Start: pinned apps, every installed app (desktop and Store, the same list Windows Start
-/// uses), instant search and power options. Created once and hidden between uses so it opens instantly.
-/// </summary>
 public partial class LauncherWindow : Window
 {
-    private static readonly TimeSpan IndexMaxAge = TimeSpan.FromMinutes(10);
-
-    private ShellFolder? _appsFolder;
-    private List<LauncherApp> _apps = new();
-    private DateTime _indexedAt = DateTime.MinValue;
-
     public LauncherWindow()
     {
         InitializeComponent();
@@ -43,7 +30,7 @@ public partial class LauncherWindow : Window
 
     public void ShowFor(Taskbar bar)
     {
-        if (_apps.Count == 0)
+        if (AppIndex.Apps.Count == 0)
         {
             LoadIndex();
         }
@@ -54,11 +41,10 @@ public partial class LauncherWindow : Window
 
         Show();
         Place(bar);
-        BringToForeground();
+        AppIndex.BringToForeground(this);
         Query.Focus();
 
-        // A stale list still opens instantly; it's refreshed once the launcher is on screen.
-        if (DateTime.Now - _indexedAt > IndexMaxAge)
+        if (AppIndex.IsStale)
         {
             Dispatcher.BeginInvoke(LoadIndex, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
@@ -66,22 +52,8 @@ public partial class LauncherWindow : Window
 
     private void LoadIndex()
     {
-        try
-        {
-            _appsFolder?.Dispose();
-            _appsFolder = new ShellFolder("shell:AppsFolder", IntPtr.Zero, false, false);
-            _apps = _appsFolder.Files
-                .Where(f => !string.IsNullOrWhiteSpace(f.DisplayName))
-                .Select(f => new LauncherApp(f.DisplayName, Apps.AppsFolderPrefix + f.Path, f))
-                .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-            _indexedAt = DateTime.Now;
-            AllList.ItemsSource = _apps;
-        }
-        catch (Exception ex)
-        {
-            Log.Error("App index failed", ex);
-        }
+        AppIndex.Load();
+        AllList.ItemsSource = AppIndex.Apps;
     }
 
     private void ShowHome()
@@ -99,7 +71,7 @@ public partial class LauncherWindow : Window
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         double scale = bar.DpiScale;
-        // Anchor to the bar's live rectangle; the screen's cached work area predates the bar.
+
         var screen = bar.Screen.Bounds;
         var edge = bar.WindowRect;
         int w = (int)(ActualWidth * scale), h = (int)(ActualHeight * scale), gap = (int)(12 * scale);
@@ -123,20 +95,6 @@ public partial class LauncherWindow : Window
         }
 
         SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, (int)(SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOZORDER));
-    }
-
-    // Windows only lets the process that got the last input take the foreground. A tapped
-    // unassigned key makes that us when opened from the Win key hook.
-    private void BringToForeground()
-    {
-        IntPtr hwnd = new WindowInteropHelper(this).Handle;
-        if (!SetForegroundWindow(hwnd))
-        {
-            ShellKeys.Tap(ShellKeys.MaskKey);
-            SetForegroundWindow(hwnd);
-        }
-
-        Activate();
     }
 
     private void Window_Deactivated(object? sender, EventArgs e) => Hide();
@@ -177,7 +135,7 @@ public partial class LauncherWindow : Window
 
         HomeView.Visibility = Visibility.Collapsed;
         Results.Visibility = Visibility.Visible;
-        Results.ItemsSource = AppSearch.Rank(_apps.Concat(SettingsCatalog.Pages), a => a.Name, a => a.Keywords, Query.Text);
+        Results.ItemsSource = AppIndex.Search(Query.Text);
         Results.SelectedIndex = 0;
         Scroller.ScrollToTop();
     }
@@ -193,13 +151,7 @@ public partial class LauncherWindow : Window
     private void Launch(LauncherApp app, bool asAdmin)
     {
         Hide();
-        if (app.LaunchPath == SettingsCatalog.DuskBarSettings)
-        {
-            SettingsWindow.Open();
-            return;
-        }
-
-        Apps.Launch(app.LaunchPath, asAdmin: asAdmin);
+        AppIndex.Launch(app, asAdmin);
     }
 
     private void App_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -214,7 +166,6 @@ public partial class LauncherWindow : Window
         menu.Items.Clear();
         if (app.IsSetting)
         {
-            // Settings pages aren't apps: nothing to pin or locate.
             e.Handled = true;
             return;
         }

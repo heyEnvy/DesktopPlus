@@ -19,14 +19,31 @@ internal static class Program
         {
             return 1;
         }
+        WaitForExplorer();
 
+        if (!TaskbarGuard.ConsumeKeepHidden())
+        {
+            TaskbarGuard.RestoreIfNeeded();
+        }
 
-        // A taskbar left behind from an earlier crash is put back before anything else runs.
-        TaskbarGuard.RestoreIfNeeded();
         TaskbarGuard.StartWatchdog();
 
         var app = new App();
         app.InitializeComponent();
         return app.Run();
+    }
+
+    private static void WaitForExplorer()
+    {
+        for (int waited = 0; waited < 30_000; waited += 50)
+        {
+            if (ManagedShell.Interop.NativeMethods.FindWindow("Shell_TrayWnd", null) != IntPtr.Zero &&
+                ManagedShell.Interop.NativeMethods.GetShellWindow() != IntPtr.Zero)
+            {
+                return;
+            }
+
+            Thread.Sleep(50);
+        }
     }
 }

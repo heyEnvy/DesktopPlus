@@ -1,12 +1,7 @@
 namespace DuskBar.Launcher;
 
-/// <summary>
-/// Settings pages and classic system tools the launcher can find by name or by what they control
-/// ("wallpaper" finds Background, "uninstall" finds Installed apps).
-/// </summary>
 internal static class SettingsCatalog
 {
-    /// <summary>Launch path that opens DuskBar's own settings window.</summary>
     public const string DuskBarSettings = "duskbar:settings";
 
     public static readonly IReadOnlyList<LauncherApp> Pages =
@@ -15,7 +10,6 @@ internal static class SettingsCatalog
         Page("Taskbar settings (Windows)", "ms-settings:taskbar", "taskbar"),
         Page("Start settings (Windows)", "ms-settings:personalization-start", "start menu"),
 
-        // System
         Page("Display settings", "ms-settings:display", "screen", "monitor", "resolution", "brightness", "scale", "scaling", "hdr", "refresh rate", "orientation"),
         Page("Night light", "ms-settings:nightlight", "blue light", "warm"),
         Page("Graphics settings", "ms-settings:display-advancedgraphics", "gpu", "graphics card", "gpu scheduling", "hardware accelerated"),
@@ -36,7 +30,6 @@ internal static class SettingsCatalog
         Page("Troubleshoot", "ms-settings:troubleshoot", "troubleshooter", "fix problems"),
         Page("For developers", "ms-settings:developers", "developer mode", "end task"),
 
-        // Devices
         Page("Bluetooth & devices", "ms-settings:bluetooth", "bluetooth", "devices", "pair", "headset", "controller"),
         Page("Printers & scanners", "ms-settings:printers", "printer", "scanner", "print"),
         Page("Mouse settings", "ms-settings:mousetouchpad", "cursor speed", "pointer speed", "scroll", "mouse"),
@@ -45,7 +38,6 @@ internal static class SettingsCatalog
         Page("AutoPlay", "ms-settings:autoplay"),
         Page("USB", "ms-settings:usb"),
 
-        // Network
         Page("Network & internet", "ms-settings:network", "internet", "ethernet", "network"),
         Page("Wi-Fi", "ms-settings:network-wifi", "wifi", "wireless", "wlan"),
         Page("VPN", "ms-settings:network-vpn"),
@@ -54,7 +46,6 @@ internal static class SettingsCatalog
         Page("Mobile hotspot", "ms-settings:network-mobilehotspot", "hotspot", "tethering"),
         Page("Network connections", "ncpa.cpl", "adapter", "network adapter", "ipv4", "dns"),
 
-        // Personalization
         Page("Personalization", "ms-settings:personalization", "customize"),
         Page("Background", "ms-settings:personalization-background", "wallpaper", "desktop background"),
         Page("Colors", "ms-settings:personalization-colors", "accent color", "dark mode", "light mode", "transparency effects"),
@@ -62,33 +53,28 @@ internal static class SettingsCatalog
         Page("Lock screen", "ms-settings:lockscreen", "lockscreen"),
         Page("Fonts", "ms-settings:fonts", "font"),
 
-        // Apps
         Page("Installed apps", "ms-settings:appsfeatures", "uninstall", "remove app", "programs", "apps"),
         Page("Default apps", "ms-settings:defaultapps", "default browser", "open with", "file associations"),
         Page("Startup apps", "ms-settings:startupapps", "startup", "autostart", "run at startup"),
         Page("Optional features", "ms-settings:optionalfeatures", "windows features"),
         Page("Programs and Features", "appwiz.cpl", "uninstall", "programs"),
 
-        // Accounts, time, language
         Page("Your info", "ms-settings:yourinfo", "account", "profile picture", "microsoft account"),
         Page("Sign-in options", "ms-settings:signinoptions", "password", "pin", "windows hello", "fingerprint", "face"),
         Page("Email & accounts", "ms-settings:emailandaccounts", "email"),
         Page("Date & time", "ms-settings:dateandtime", "clock", "time zone", "timezone", "date"),
         Page("Language & region", "ms-settings:regionlanguage", "language", "region", "keyboard layout", "input language"),
 
-        // Gaming
         Page("Game Mode", "ms-settings:gaming-gamemode", "gaming", "games"),
         Page("Game Bar", "ms-settings:gaming-gamebar", "xbox game bar", "gaming"),
         Page("Captures", "ms-settings:gaming-gamedvr", "game recording", "game dvr", "clips"),
 
-        // Accessibility
         Page("Accessibility", "ms-settings:easeofaccess", "ease of access"),
         Page("Text size", "ms-settings:easeofaccess-display", "font size", "bigger text"),
         Page("Mouse pointer and touch", "ms-settings:easeofaccess-mousepointer", "cursor size", "cursor color", "pointer size"),
         Page("Narrator", "ms-settings:easeofaccess-narrator", "screen reader"),
         Page("Magnifier", "ms-settings:easeofaccess-magnifier", "zoom"),
 
-        // Privacy and security
         Page("Privacy & security", "ms-settings:privacy", "privacy", "permissions"),
         Page("Microphone access", "ms-settings:privacy-microphone", "microphone privacy", "mic permission"),
         Page("Camera access", "ms-settings:privacy-webcam", "camera privacy", "webcam"),
@@ -96,7 +82,6 @@ internal static class SettingsCatalog
         Page("Windows Security", "windowsdefender:", "antivirus", "virus", "firewall", "defender", "security"),
         Page("Windows Update", "ms-settings:windowsupdate", "update", "updates", "check for updates"),
 
-        // Classic tools
         Page("Control Panel", "control.exe"),
         Page("Device Manager", "devmgmt.msc", "drivers", "hardware"),
         Page("Disk Management", "diskmgmt.msc", "partitions", "format drive"),

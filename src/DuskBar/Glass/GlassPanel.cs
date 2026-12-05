@@ -4,12 +4,6 @@ using System.Windows.Media.Media3D;
 
 namespace DuskBar.Glass;
 
-/// <summary>
-/// A rounded slab of liquid glass over whatever is on screen behind it. Its look comes from theme keys
-/// (see Black.xaml, "Glass"). <see cref="Plain"/> makes it a clear window onto the backdrop instead,
-/// which is how floating themes look see-through without a layered window.
-/// The element draws a margin beyond its layout slot so the rim can bend in what lies just outside.
-/// </summary>
 internal sealed class GlassPanel : FrameworkElement
 {
     public static readonly DependencyProperty CornerRadiusProperty = Visual(nameof(CornerRadius), 0.0);
@@ -18,6 +12,8 @@ internal sealed class GlassPanel : FrameworkElement
     public static readonly DependencyProperty ColorSplitProperty = Visual(nameof(ColorSplit), 0.15);
     public static readonly DependencyProperty HighlightProperty = Visual(nameof(Highlight), 0.5);
     public static readonly DependencyProperty FrostProperty = Visual(nameof(Frost), 1.0);
+    public static readonly DependencyProperty SaturationProperty = Visual(nameof(Saturation), 0.0);
+    public static readonly DependencyProperty BrightnessProperty = Visual(nameof(Brightness), 0.0);
     public static readonly DependencyProperty TintProperty = Visual(nameof(Tint), Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
     public static readonly DependencyProperty FallbackProperty = Visual<Brush>(nameof(Fallback), Brushes.Black);
 
@@ -39,12 +35,8 @@ internal sealed class GlassPanel : FrameworkElement
         LayoutUpdated += (_, _) => Refresh();
     }
 
-    /// <summary>A clear view of the backdrop: no bending, tint or edge.</summary>
     public bool Plain { get; init; }
 
-    /// <summary>
-    /// Sides where the glass runs on past the element (a bar's screen-edge sides), so they show no rim.
-    /// </summary>
     public Thickness OpenSides
     {
         get => _openSides;
@@ -89,12 +81,14 @@ internal sealed class GlassPanel : FrameworkElement
 
     public double Frost { get => (double)GetValue(FrostProperty); set => SetValue(FrostProperty, value); }
 
+    public double Saturation { get => (double)GetValue(SaturationProperty); set => SetValue(SaturationProperty, value); }
+
+    public double Brightness { get => (double)GetValue(BrightnessProperty); set => SetValue(BrightnessProperty, value); }
+
     public Color Tint { get => (Color)GetValue(TintProperty); set => SetValue(TintProperty, value); }
 
-    /// <summary>Drawn instead when the GPU can't run the glass shader.</summary>
     public Brush Fallback { get => (Brush)GetValue(FallbackProperty); set => SetValue(FallbackProperty, value); }
 
-    /// <summary>The theme keys that style glass, applied with <see cref="FrameworkElement.SetResourceReference"/>.</summary>
     public void UseThemeKeys()
     {
         SetResourceReference(BezelProperty, "GlassBezel");
@@ -103,6 +97,8 @@ internal sealed class GlassPanel : FrameworkElement
         SetResourceReference(HighlightProperty, "GlassHighlight");
         SetResourceReference(FrostProperty, "GlassFrost");
         SetResourceReference(TintProperty, "GlassTint");
+        SetResourceReference(SaturationProperty, "GlassSaturation");
+        SetResourceReference(BrightnessProperty, "GlassBrightness");
         SetResourceReference(FallbackProperty, "GlassFallback");
     }
 
@@ -119,7 +115,6 @@ internal sealed class GlassPanel : FrameworkElement
         double spill = Spill;
         var shape = new Rect(spill, spill, Math.Max(0, ActualWidth - 2 * spill), Math.Max(0, ActualHeight - 2 * spill));
 
-        // The shader only runs over what's drawn: cover the whole element so its uv spans the margin too.
         dc.DrawRectangle(NearlyClear, null, new Rect(0, 0, ActualWidth, ActualHeight));
         dc.DrawRoundedRectangle(Fallback, null, shape, CornerRadius, CornerRadius);
     }
@@ -139,7 +134,6 @@ internal sealed class GlassPanel : FrameworkElement
         }
     }
 
-    /// <summary>Points the effect at the part of the backdrop under this element.</summary>
     private void Refresh()
     {
         if (_effect == null || _backdrop?.Bitmap is not { } bitmap || !IsVisible || PresentationSource.FromVisual(this) == null ||
@@ -161,7 +155,6 @@ internal sealed class GlassPanel : FrameworkElement
         _brush.ImageSource = bitmap;
         _brush.Viewbox = new Rect(view.X - area.X, view.Y - area.Y, view.Width, view.Height);
 
-        // Element uv → brush uv, so the part clipped off-screen clamps to the screen's edge.
         Set(LiquidGlassEffect.MapProperty, new Point4D(
             (element.X - view.X) / view.Width, (element.Y - view.Y) / view.Height,
             element.Width / view.Width, element.Height / view.Height));
@@ -173,10 +166,10 @@ internal sealed class GlassPanel : FrameworkElement
             Set(LiquidGlassEffect.ShapeProperty, new Point4D(ActualWidth, ActualHeight, 0, 1));
             Set(LiquidGlassEffect.OpticsProperty, default(Point4D));
             Set(LiquidGlassEffect.TintProperty, Colors.Transparent);
+            Set(LiquidGlassEffect.GradeProperty, default(Point4D));
         }
         else
         {
-            // Open sides push the glass edge far past the element, out of sight.
             double reach = spill + Bezel + Refraction;
             double left = OpenSides.Left > 0 ? -reach : spill, top = OpenSides.Top > 0 ? -reach : spill;
             double right = OpenSides.Right > 0 ? ActualWidth + reach : ActualWidth - spill;
@@ -186,10 +179,10 @@ internal sealed class GlassPanel : FrameworkElement
                 (left + right - ActualWidth) / 2, (top + bottom - ActualHeight) / 2));
             Set(LiquidGlassEffect.OpticsProperty, new Point4D(Refraction, ColorSplit, Highlight, Frost));
             Set(LiquidGlassEffect.TintProperty, Tint);
+            Set(LiquidGlassEffect.GradeProperty, new Point4D(Saturation, Brightness, 0, 0));
         }
     }
 
-    // Layout runs often; only touch the effect when a value really changed.
     private void Set(DependencyProperty property, object value)
     {
         if (!Equals(_effect!.GetValue(property), value))

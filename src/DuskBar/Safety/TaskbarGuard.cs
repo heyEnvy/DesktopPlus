@@ -4,18 +4,13 @@ using static ManagedShell.Interop.NativeMethods;
 
 namespace DuskBar.Safety;
 
-/// <summary>
-/// Keeps one promise: the Windows taskbar always comes back, however DuskBar exits.
-/// While DuskBar runs, a restore file holds the taskbar's original auto-hide state.
-/// A clean exit, a crash handler, the watchdog process and the next launch all
-/// call <see cref="RestoreIfNeeded"/>; whichever runs first restores and deletes the file.
-/// </summary>
 internal static class TaskbarGuard
 {
     private static readonly object FileLock = new();
     private static string RestoreFile => Path.Combine(AppPaths.DataDir, "taskbar-restore.txt");
 
-    /// <summary>Whether the Windows taskbar auto-hid before DuskBar took over, or null if unknown.</summary>
+    private static string KeepHiddenFile => Path.Combine(AppPaths.DataDir, "taskbar-keep-hidden");
+
     public static bool? OriginalAutoHide()
     {
         lock (FileLock)
@@ -26,7 +21,6 @@ internal static class TaskbarGuard
         }
     }
 
-    /// <summary>Call before hiding the Windows taskbar. An existing file is kept: it holds the true original.</summary>
     public static void SaveOriginalState()
     {
         lock (FileLock)
@@ -38,12 +32,52 @@ internal static class TaskbarGuard
         }
     }
 
-    /// <summary>Shows the Windows taskbar again with its original state. No-op when nothing is hidden.</summary>
+    public static void KeepHiddenUntilNextLaunch()
+    {
+        lock (FileLock)
+        {
+            File.WriteAllText(KeepHiddenFile, "");
+            IntPtr tray = ExplorerTray();
+            if (tray != IntPtr.Zero)
+            {
+                SetState(tray, ABState.AutoHide);
+            }
+
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3", true);
+                if (key?.GetValue("Settings") is byte[] { Length: > 8 } bytes)
+                {
+                    bytes[8] |= 1;
+                    key.SetValue("Settings", bytes, Microsoft.Win32.RegistryValueKind.Binary);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not persist taskbar auto-hide", ex);
+            }
+        }
+    }
+
+    public static bool ConsumeKeepHidden()
+    {
+        lock (FileLock)
+        {
+            if (!File.Exists(KeepHiddenFile))
+            {
+                return false;
+            }
+
+            File.Delete(KeepHiddenFile);
+            return true;
+        }
+    }
+
     public static void RestoreIfNeeded()
     {
         lock (FileLock)
         {
-            if (!File.Exists(RestoreFile))
+            if (!File.Exists(RestoreFile) || File.Exists(KeepHiddenFile))
             {
                 return;
             }
@@ -64,7 +98,6 @@ internal static class TaskbarGuard
                 Show(secondary);
             }
 
-            // Tray icon apps re-add their icons to Explorer when they see this message.
             SendNotifyMessage(HWND_BROADCAST, (uint)RegisterWindowMessage("TaskbarCreated"), UIntPtr.Zero, IntPtr.Zero);
 
             File.Delete(RestoreFile);
@@ -83,7 +116,6 @@ internal static class TaskbarGuard
         }
     }
 
-    /// <summary>Waits for the DuskBar process to end by any means, then restores the taskbar if it did not.</summary>
     public static int RunWatchdog(int pid)
     {
         try
@@ -93,12 +125,30 @@ internal static class TaskbarGuard
         }
         catch (ArgumentException)
         {
-            // Already gone.
         }
 
         RestoreIfNeeded();
         return 0;
     }
+
+    private static IntPtr ExplorerTray()
+    {
+        for (IntPtr tray = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+             tray != IntPtr.Zero;
+             tray = FindWindowEx(IntPtr.Zero, tray, "Shell_TrayWnd", null))
+        {
+            _ = GetWindowThreadProcessId(tray, out uint pid);
+            if (pid != Environment.ProcessId)
+            {
+                return tray;
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     private static ABState GetState(IntPtr tray)
     {

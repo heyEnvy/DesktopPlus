@@ -1,6 +1,5 @@
 namespace DuskBar;
 
-/// <summary>Append-only log in %AppData%\DuskBar. Kept tiny: one file, trimmed when it passes 1 MB.</summary>
 internal static class Log
 {
     private static readonly object Gate = new();
@@ -26,7 +25,6 @@ internal static class Log
         }
         catch
         {
-            // Logging must never take the bar down.
         }
     }
 }

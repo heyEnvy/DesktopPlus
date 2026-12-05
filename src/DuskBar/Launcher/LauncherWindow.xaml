@@ -28,19 +28,21 @@
         <DataTemplate x:Key="RowTemplate">
             <Button Style="{DynamicResource PopupItemStyle}" Click="App_Click" ContextMenuOpening="App_ContextMenuOpening">
                 <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
-                <DockPanel>
-                    <Grid Width="24" Height="24" Margin="0,0,12,0" DockPanel.Dock="Left">
+                <DockPanel Height="32">
+                    <Grid Width="28" Height="28" Margin="0,0,12,0" DockPanel.Dock="Left">
                         <Image Source="{Binding Item.LargeIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock x:Name="SettingGlyph" Text="&#xE713;" Style="{DynamicResource GlyphStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="SettingChip" CornerRadius="7" Background="{DynamicResource PopupItemHover}" Visibility="Collapsed">
+                            <TextBlock Text="&#xE713;" Style="{DynamicResource GlyphStyle}" FontSize="14" />
+                        </Border>
                     </Grid>
-                    <TextBlock x:Name="Kind" Text="Settings" DockPanel.Dock="Right" FontSize="12" Margin="12,0,4,0" VerticalAlignment="Center"
+                    <TextBlock x:Name="Kind" Text="Settings" DockPanel.Dock="Right" FontSize="11" Margin="12,0,6,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource SubtleForeground}" Visibility="Collapsed" />
                     <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Button>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsSetting}" Value="True">
-                    <Setter TargetName="SettingGlyph" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="SettingChip" Property="Visibility" Value="Visible" />
                     <Setter TargetName="Kind" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -54,7 +56,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Chrome" CornerRadius="4" Background="Transparent">
+                        <Border x:Name="Chrome" CornerRadius="8" Background="Transparent">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -76,11 +78,12 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border CornerRadius="18" Background="{DynamicResource SearchBoxBackground}" Height="36" Padding="12,0">
+            <Border x:Name="SearchBox" CornerRadius="22" Background="{DynamicResource SearchBoxBackground}" Height="44" Padding="16,0"
+                    BorderThickness="1" BorderBrush="{DynamicResource PopupBorderBrush}">
                 <Grid>
-                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE721;" FontSize="14" HorizontalAlignment="Left" Foreground="{DynamicResource SubtleForeground}" />
-                    <TextBlock x:Name="Placeholder" Text="Type to search apps" Margin="28,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
-                    <TextBox x:Name="Query" Margin="24,0,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE721;" FontSize="16" HorizontalAlignment="Left" Foreground="{DynamicResource SubtleForeground}" />
+                    <TextBlock x:Name="Placeholder" Text="Search apps, settings and tools" Margin="34,0,0,0" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
+                    <TextBox x:Name="Query" Margin="30,0,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
                              Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}" FontSize="14"
                              TextChanged="Query_TextChanged" />
                 </Grid>

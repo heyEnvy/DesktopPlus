@@ -1,8 +1,3 @@
-<!--
-  Dock: apps float in a rounded glass pill with a gap from the screen edge, large icons and dot
-  indicators; the tray and clock get a small pill of their own. Pair it with "Magnify icons under
-  the mouse" in Settings. Built on Black.
--->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
@@ -28,19 +23,20 @@
     <SolidColorBrush x:Key="ButtonPressedBackground" Color="#0AFFFFFF" />
     <SolidColorBrush x:Key="ButtonActiveBackground" Color="Transparent" />
 
-    <!-- Dots under running apps; the focused app's dot is brighter. -->
     <sys:Double x:Key="IndicatorWidth">4</sys:Double>
     <sys:Double x:Key="ActiveIndicatorWidth">4</sys:Double>
     <sys:Double x:Key="IndicatorHeight">4</sys:Double>
     <SolidColorBrush x:Key="IndicatorBrush" Color="#99FFFFFF" />
     <SolidColorBrush x:Key="ActiveIndicatorBrush" Color="#FFFFFFFF" />
 
-    <sys:Double x:Key="GlassRefraction">18</sys:Double>
-    <sys:Double x:Key="GlassBezel">16</sys:Double>
-    <sys:Double x:Key="GlassColorSplit">0.2</sys:Double>
-    <sys:Double x:Key="GlassHighlight">0.8</sys:Double>
-    <sys:Double x:Key="GlassFrost">3</sys:Double>
-    <Color x:Key="GlassTint">#4D1E1E22</Color>
+    <sys:Double x:Key="GlassRefraction">14</sys:Double>
+    <sys:Double x:Key="GlassBezel">20</sys:Double>
+    <sys:Double x:Key="GlassColorSplit">0.12</sys:Double>
+    <sys:Double x:Key="GlassHighlight">0.9</sys:Double>
+    <sys:Double x:Key="GlassFrost">2</sys:Double>
+    <Color x:Key="GlassTint">#1A101014</Color>
+    <sys:Double x:Key="GlassSaturation">0.4</sys:Double>
+    <sys:Double x:Key="GlassBrightness">0.04</sys:Double>
 
     <SolidColorBrush x:Key="PopupBackground" Color="#F01C1C1E" />
     <CornerRadius x:Key="PopupCornerRadius">14</CornerRadius>

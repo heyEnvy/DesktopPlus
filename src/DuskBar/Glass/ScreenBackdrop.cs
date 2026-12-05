@@ -6,12 +6,6 @@ using System.Windows.Threading;
 
 namespace DuskBar.Glass;
 
-/// <summary>
-/// A live copy of the screen behind one bar, for glass to refract. The bar window is excluded from
-/// capture (see <see cref="ExcludeFromCapture"/>), so the copy shows what's really underneath it.
-/// About 20 updates a second while the screen behind changes, 4 when it's still, and none while
-/// <see cref="ShouldCapture"/> says the glass is off screen.
-/// </summary>
 internal sealed class ScreenBackdrop : IDisposable
 {
     private static readonly TimeSpan Busy = TimeSpan.FromMilliseconds(50);
@@ -33,15 +27,12 @@ internal sealed class ScreenBackdrop : IDisposable
         _timer.Tick += (_, _) => Capture();
     }
 
-    /// <summary>Checked before each capture: false while hidden, auto-hidden, fullscreen or not glass.</summary>
     public Func<bool> ShouldCapture { get; }
 
-    /// <summary>The captured screen area, in physical pixels.</summary>
     public Int32Rect Area => _area;
 
     public WriteableBitmap? Bitmap { get; private set; }
 
-    /// <summary>Raised when <see cref="Area"/> or <see cref="Bitmap"/> is replaced.</summary>
     public event Action? Changed;
 
     public bool Running
@@ -66,7 +57,6 @@ internal sealed class ScreenBackdrop : IDisposable
         }
     }
 
-    /// <param name="sourceOffset">Debug only: capture this far from <paramref name="area"/> instead of under it.</param>
     public void SetArea(Int32Rect area, Point sourceOffset = default)
     {
         _offset = sourceOffset;
@@ -81,7 +71,7 @@ internal sealed class ScreenBackdrop : IDisposable
         {
             biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
             biWidth = area.Width,
-            biHeight = -area.Height, // top-down
+            biHeight = -area.Height,
             biPlanes = 1,
             biBitCount = 32,
         };
@@ -98,7 +88,6 @@ internal sealed class ScreenBackdrop : IDisposable
         }
     }
 
-    /// <summary>Keeps a window out of every screen capture, including ours, so it can't refract itself.</summary>
     public static void ExcludeFromCapture(IntPtr hwnd, bool exclude) =>
         SetWindowDisplayAffinity(hwnd, exclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
 
@@ -114,10 +103,9 @@ internal sealed class ScreenBackdrop : IDisposable
         ReleaseDC(IntPtr.Zero, screen);
         if (!ok)
         {
-            return; // locked screen or secure desktop: keep the last frame
+            return;
         }
 
-        // Nothing moved behind the bar: skip the upload and the redraw.
         Marshal.Copy(_bits, _frame, 0, _frame.Length);
         if (_frame.AsSpan().SequenceEqual(_last))
         {

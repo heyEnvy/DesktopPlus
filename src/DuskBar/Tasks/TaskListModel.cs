@@ -9,11 +9,6 @@ using ManagedShell.WindowsTasks;
 
 namespace DuskBar.Tasks;
 
-/// <summary>
-/// The buttons for one bar. Watches open windows, pins and settings, regroups through
-/// <see cref="TaskGrouping"/>, and splits the result into what fits on the bar and the overflow.
-/// Models are reused by key so buttons don't flicker or lose state on every change.
-/// </summary>
 public sealed class TaskListModel : IDisposable
 {
     private readonly AppBarScreen _screen;
@@ -36,16 +31,12 @@ public sealed class TaskListModel : IDisposable
         Rebuild();
     }
 
-    /// <summary>Buttons shown on the bar, in order.</summary>
     public ObservableCollection<TaskButtonModel> Visible { get; } = new();
 
-    /// <summary>Buttons that didn't fit; shown from the overflow button.</summary>
     public ObservableCollection<TaskButtonModel> Overflow { get; } = new();
 
-    /// <summary>All buttons in order, visible then overflow. Used by Win+number.</summary>
     public IReadOnlyList<TaskButtonModel> All => _ordered;
 
-    /// <summary>How many uncombined buttons fit; decides <see cref="CombineMode.WhenFull"/>.</summary>
     public int Capacity { get; private set; } = int.MaxValue;
 
     private double _available = double.MaxValue;
@@ -53,13 +44,8 @@ public sealed class TaskListModel : IDisposable
     private double _widestButton;
     private Func<TaskButtonModel, double> _lengthOf = _ => 0;
 
-    /// <summary>
-    /// Set by the view when its size or button sizes change.
-    /// <paramref name="lengthOf"/> gives a button's length along the bar (labeled buttons are wider).
-    /// </summary>
     public void SetSpace(double available, Func<TaskButtonModel, double> lengthOf, double widestButton, double overflowLength)
     {
-        // The clock and tray resize often; skip the rebuild when the space for buttons didn't change.
         available = Math.Max(0, available);
         if (Math.Abs(available - _available) < 0.5 && widestButton == _widestButton && overflowLength == _overflowLength)
         {
@@ -125,7 +111,6 @@ public sealed class TaskListModel : IDisposable
         }
     }
 
-    // Window events arrive in bursts (open = create + show + title); regroup once per burst.
     private void QueueRebuild()
     {
         if (_rebuildQueued)
@@ -181,7 +166,6 @@ public sealed class TaskListModel : IDisposable
         SyncList(Overflow, ordered.Skip(visibleCount).ToList());
     }
 
-    // Fill by real button lengths; if some don't fit, keep room for the overflow button.
     private int CountThatFits(List<TaskButtonModel> ordered)
     {
         double used = 0;
@@ -199,14 +183,12 @@ public sealed class TaskListModel : IDisposable
         return count;
     }
 
-    // A single-window slot is keyed by its window, so splitting/merging groups reuses the right buttons.
     private static string KeyOf(TaskSlot<ApplicationWindow> slot)
     {
         string app = slot.PinPath != null ? "pin:" + slot.PinPath : "app:" + (slot.App.Aumid ?? slot.App.ExePath);
         return slot.Windows.Count == 1 ? app + "|" + slot.Windows[0].Handle : app;
     }
 
-    /// <summary>Makes <paramref name="target"/> equal <paramref name="source"/> with minimal moves, so bound views animate only what changed.</summary>
     internal static void SyncList<T>(ObservableCollection<T> target, IReadOnlyList<T> source)
     {
         for (int i = target.Count - 1; i >= 0; i--)
