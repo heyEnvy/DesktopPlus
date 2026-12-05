@@ -22,6 +22,16 @@ _Avoid_: Failsafe, recovery
 A named set of colors, sizes and templates that decides how every **Bar**, popup and the **Launcher** look. "Black" is built in. Other themes change only what they need.
 _Avoid_: Skin, style (a WPF style is one part of a theme)
 
+**Layout**:
+How a **Theme** places the bar's contents. Full fills the bar edge to edge; Dock floats them in **Pills** with the screen visible around them.
+
+**Pill**:
+A rounded, floating group of bar contents in the Dock layout: one for Start and the apps, one for the tray and clock.
+
+**Glass**:
+A **Theme** material that bends and tints the live screen behind the bar like a slab of curved glass, clear in the middle and strongly bent at the rim.
+_Avoid_: Blur, acrylic, transparency (those only soften or show through; glass refracts)
+
 ### Apps and buttons
 
 **App**:
@@ -65,6 +75,12 @@ A **Bar** button that opens a Windows panel DuskBar doesn't rebuild: Search, Tas
 
 ### Start
 
+**Magnify**:
+The option that grows **Task button** icons near the mouse, falling off over the neighbors.
+
 **Launcher**:
 DuskBar's Start: pinned apps, every installed **App**, search and power options.
 _Avoid_: Start menu (that's the Windows one), app drawer
+
+**Settings page**:
+A Windows settings page or system tool the **Launcher** finds by name or by what it controls ("wallpaper" finds Background).

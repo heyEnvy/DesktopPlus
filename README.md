@@ -1,17 +1,19 @@
 # DuskBar
 
-A replacement for the Windows 11 taskbar. It's a plain black bar for now, built so styles can be swapped in later.
+A replacement for the Windows 11 taskbar. It ships with three looks (Black, Liquid Glass and Dock), and you can add your own.
 
 ## What it does
 
+- On first run it copies your Windows taskbar's settings: edge (top works too), alignment, combining, buttons and multi-monitor options. Settings has a button to copy them again.
 - A bar on every monitor (or just the main one), on any screen edge, with auto-hide if you want it.
 - Pinned and running apps on the same row. Buttons combine always, when the bar is full, or never, with optional labels.
+- Optional Dock-style magnification: icons near the mouse grow as you move along the bar.
 - Live window previews on hover. Progress bars, badges and flashing work the same as on the Windows taskbar.
 - Right-click an app for a new window, pin or unpin, close, or End task.
 - Win+1 to Win+9 open or switch to the apps on the bar. Shift starts a new window.
 - The system tray with an overflow menu. Wi-Fi, volume and battery open Windows Quick Settings. Scroll on the volume icon to change the volume.
 - Clock and date (seconds optional), the input language, and a Show desktop strip.
-- Its own Start: pinned apps, every installed app, search as you type, power options. The Win key opens it. You can switch back to the Windows Start menu.
+- Its own Start: pinned apps, every installed app, power options, and search as you type that also finds settings pages and system tools ("display settings", "bluetooth", "uninstall", "environment variables"). The Win key opens it. You can switch back to the Windows Start menu.
 - Search, Task View, Widgets and Copilot buttons open the real Windows panels.
 - When a game or video goes fullscreen, the bar gets out of the way. It draws nothing and its keyboard hook is removed, so it can't add input lag.
 
@@ -23,7 +25,15 @@ DuskBar hides the Windows taskbar while it runs and puts it back when it exits. 
 
 ## Themes
 
-The built-in theme is **Black**. To make your own, copy `src/DuskBar/Themes/Black.xaml` into `%AppData%\DuskBar\Themes\`, rename it, and change any colors, sizes or corner radii. Keys you delete fall back to Black. Pick it under Settings → Theme.
+Pick one under Settings → Theme:
+
+- **Black**: a plain black bar.
+- **Liquid Glass**: the bar is a slab of glass. It bends whatever is behind it at its edge, with a light color split and a highlight, and stays clear in the middle.
+- **Dock**: your apps float in a rounded glass pill with big icons and dots under running apps, and the tray and clock get a small pill of their own. Turn on "Magnify icons under the mouse" for the full effect.
+
+The glass themes copy the screen behind the bar several times a second, which costs about 1% of one CPU core. They also hide the bar from screenshots and screen sharing (Discord, OBS), because otherwise the glass would refract itself. Black has neither cost.
+
+To make your own theme, copy any file from `src/DuskBar/Themes/` into `%AppData%\DuskBar\Themes\`, rename it, and change colors, sizes, corner radii or the glass settings. Keys you delete fall back to Black.
 
 ## Build
 
@@ -35,7 +45,7 @@ dotnet test
 dotnet publish src/DuskBar -c Release -o publish
 ```
 
-Settings live in `%AppData%\DuskBar\settings.json`, and the log is `duskbar.log` in the same folder. Set `DUSKBAR_DEBUG=1` before launching to also get ManagedShell's own trace.
+Settings live in `%AppData%\DuskBar\settings.json`, and the log is `duskbar.log` in the same folder. Set `DUSKBAR_DEBUG=1` before launching to also get ManagedShell's own trace. With `DUSKBAR_GLASS_DEBUG=1`, glass refracts the screen just past the bar instead of under it and stays visible in screenshots, which makes it possible to check the look.
 
 ## Not done yet
 
