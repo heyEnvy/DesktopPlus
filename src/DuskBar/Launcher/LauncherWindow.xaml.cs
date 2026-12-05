@@ -14,7 +14,13 @@ using static ManagedShell.Interop.NativeMethods;
 namespace DuskBar.Launcher;
 
 /// <summary>An app in the launcher. <see cref="Item"/> loads its icon lazily for the bindings.</summary>
-public sealed record LauncherApp(string Name, string LaunchPath, ShellItem Item);
+/// <summary>A launcher entry: an installed app (with its shell item), or a settings page (no item).</summary>
+public sealed record LauncherApp(string Name, string LaunchPath, ShellItem? Item, IReadOnlyList<string> Keywords)
+{
+    public LauncherApp(string name, string launchPath, ShellItem item) : this(name, launchPath, item, []) { }
+
+    public bool IsSetting => Item == null;
+}
 
 /// <summary>
 /// DuskBar's Start: pinned apps, every installed app (desktop and Store, the same list Windows Start
@@ -171,7 +177,7 @@ public partial class LauncherWindow : Window
 
         HomeView.Visibility = Visibility.Collapsed;
         Results.Visibility = Visibility.Visible;
-        Results.ItemsSource = AppSearch.Rank(_apps, a => a.Name, Query.Text);
+        Results.ItemsSource = AppSearch.Rank(_apps.Concat(SettingsCatalog.Pages), a => a.Name, a => a.Keywords, Query.Text);
         Results.SelectedIndex = 0;
         Scroller.ScrollToTop();
     }
@@ -187,6 +193,12 @@ public partial class LauncherWindow : Window
     private void Launch(LauncherApp app, bool asAdmin)
     {
         Hide();
+        if (app.LaunchPath == SettingsCatalog.DuskBarSettings)
+        {
+            SettingsWindow.Open();
+            return;
+        }
+
         Apps.Launch(app.LaunchPath, asAdmin: asAdmin);
     }
 
@@ -200,6 +212,13 @@ public partial class LauncherWindow : Window
 
         var menu = button.ContextMenu;
         menu.Items.Clear();
+        if (app.IsSetting)
+        {
+            // Settings pages aren't apps: nothing to pin or locate.
+            e.Handled = true;
+            return;
+        }
+
         var start = Settings.Instance.LauncherPinned;
         var bar = Settings.Instance.Pinned;
         menu.Items.Add(start.Contains(app.LaunchPath)

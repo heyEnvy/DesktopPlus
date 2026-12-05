@@ -28,11 +28,22 @@
         <DataTemplate x:Key="RowTemplate">
             <Button Style="{DynamicResource PopupItemStyle}" Click="App_Click" ContextMenuOpening="App_ContextMenuOpening">
                 <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
-                <StackPanel Orientation="Horizontal">
-                    <Image Source="{Binding Item.LargeIcon}" Width="24" Height="24" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
-                </StackPanel>
+                <DockPanel>
+                    <Grid Width="24" Height="24" Margin="0,0,12,0" DockPanel.Dock="Left">
+                        <Image Source="{Binding Item.LargeIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock x:Name="SettingGlyph" Text="&#xE713;" Style="{DynamicResource GlyphStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                    </Grid>
+                    <TextBlock x:Name="Kind" Text="Settings" DockPanel.Dock="Right" FontSize="12" Margin="12,0,4,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource SubtleForeground}" Visibility="Collapsed" />
+                    <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSetting}" Value="True">
+                    <Setter TargetName="SettingGlyph" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Kind" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <Style x:Key="SectionHeader" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
