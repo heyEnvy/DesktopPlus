@@ -18,7 +18,13 @@
         </Button.ContextMenu>
         <Grid>
             <StackPanel x:Name="Content" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
-                <Grid Width="{DynamicResource TaskIconSize}" Height="{DynamicResource TaskIconSize}">
+                <Grid x:Name="IconHost" Width="{DynamicResource TaskIconSize}" Height="{DynamicResource TaskIconSize}" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="IconScale" />
+                            <TranslateTransform x:Name="IconShift" />
+                        </TransformGroup>
+                    </Grid.RenderTransform>
                     <Image x:Name="IconImage" RenderOptions.BitmapScalingMode="HighQuality" />
                     <Image x:Name="OverlayImage" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-5,-3" />
                 </Grid>

@@ -63,6 +63,8 @@ public sealed partial class SettingsWindow : Window
         Toggle("Copilot", nameof(Settings.ShowCopilot));
 
         Section("Task buttons");
+        Toggle("Magnify icons under the mouse (like the macOS Dock)", nameof(Settings.MagnifyOnHover));
+        Choice<MagnifyStrength>("Magnify strength", nameof(Settings.MagnifyStrength));
         Choice<CombineMode>("Combine buttons and hide labels", nameof(Settings.Combine));
         Toggle("Show labels on uncombined buttons", nameof(Settings.ShowLabels));
         Toggle("Window previews on hover", nameof(Settings.ShowThumbnails));

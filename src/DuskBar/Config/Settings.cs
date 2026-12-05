@@ -14,6 +14,7 @@ public enum MultiMonitorTasks { AllBars, BarWhereWindowIs, PrimaryAndWhereWindow
 public enum MiddleClickAction { NewWindow, CloseWindow, Nothing }
 public enum StartAction { Launcher, WindowsStart }
 public enum BarSize { Small, Default, Large }
+public enum MagnifyStrength { Subtle, Medium, Strong }
 
 /// <summary>
 /// Every user option. Changing a property saves the file (debounced) and raises PropertyChanged,
@@ -89,6 +90,13 @@ public sealed class Settings : INotifyPropertyChanged
 
     private bool _windowsSettingsImported;
     public bool WindowsSettingsImported { get => _windowsSettingsImported; set => Set(ref _windowsSettingsImported, value); }
+
+    // Magnify task icons under the mouse, macOS Dock style.
+    private bool _magnifyOnHover;
+    public bool MagnifyOnHover { get => _magnifyOnHover; set => Set(ref _magnifyOnHover, value); }
+
+    private MagnifyStrength _magnifyStrength = MagnifyStrength.Medium;
+    public MagnifyStrength MagnifyStrength { get => _magnifyStrength; set => Set(ref _magnifyStrength, value); }
 
     // Shell buttons
     private bool _showStart = true;

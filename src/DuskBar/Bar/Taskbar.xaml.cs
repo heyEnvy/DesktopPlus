@@ -55,6 +55,9 @@ public partial class Taskbar : AppBarWindow
             ShellHelper.ShowStartContextMenu();
         };
 
+        TaskItems.MouseMove += (_, e) => Magnify(e.GetPosition(TaskItems));
+        TaskItems.MouseLeave += (_, _) => Magnify(null);
+
         ApplyVisibility();
         UpdateLayoutAndCapacity();
     }
@@ -159,6 +162,46 @@ public partial class Taskbar : AppBarWindow
 
         // Same rule as TaskButton: only running buttons carry a label.
         Tasks.SetSpace(available, b => labels && b.IsRunning ? labeled : icon, labels ? labeled : icon, icon);
+    }
+
+    /// <summary>Dock-style magnification: icons near the mouse grow, falling off over about two neighbors.</summary>
+    private void Magnify(Point? mouse)
+    {
+        if (!Settings.Instance.MagnifyOnHover && mouse != null)
+        {
+            return;
+        }
+
+        bool vertical = Orientation == Orientation.Vertical;
+        double icon = ThemeManager.Get("TaskIconSize", 24.0);
+        double button = ThemeManager.Get("ButtonWidth", 44.0);
+        double thickness = vertical ? Root.ActualWidth : Root.ActualHeight;
+        double wanted = Settings.Instance.MagnifyStrength switch { MagnifyStrength.Subtle => 1.3, MagnifyStrength.Strong => 1.8, _ => 1.55 };
+
+        // Never wider than a button (no overlap) or taller than the bar (the window would clip it).
+        double max = Math.Max(1, Math.Min(wanted, Math.Min(button + 4, thickness - 4) / icon));
+        double range = button * 2.5;
+
+        for (int i = 0; i < TaskItems.Items.Count; i++)
+        {
+            if (TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is not ContentPresenter presenter ||
+                System.Windows.Media.VisualTreeHelper.GetChildrenCount(presenter) == 0 ||
+                System.Windows.Media.VisualTreeHelper.GetChild(presenter, 0) is not TaskButton taskButton)
+            {
+                continue;
+            }
+
+            double scale = 1;
+            if (mouse is Point m)
+            {
+                Point center = presenter.TranslatePoint(new Point(presenter.ActualWidth / 2, presenter.ActualHeight / 2), TaskItems);
+                double distance = Math.Abs(vertical ? m.Y - center.Y : m.X - center.X);
+                double t = Math.Min(distance / range, 1);
+                scale = 1 + (max - 1) * (Math.Cos(Math.PI * t) + 1) / 2;
+            }
+
+            taskButton.Magnify(scale, Root, animate: mouse == null);
+        }
     }
 
     protected override void OnFullScreenEnter(FullScreenApp app)

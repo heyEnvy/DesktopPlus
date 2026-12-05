@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -55,6 +55,50 @@ public partial class TaskButton : UserControl
     }
 
     private static AppBarEdge Edge => Settings.Instance.Edge;
+
+    /// <summary>
+    /// Grows the icon by <paramref name="scale"/> away from the screen edge, as far as the bar has room
+    /// (the bar window clips anything outside it).
+    /// </summary>
+    internal void Magnify(double scale, FrameworkElement bar, bool animate)
+    {
+        double size = IconHost.ActualWidth;
+        double grow = (scale - 1) * size / 2;
+        Point origin = IconHost.TranslatePoint(new Point(0, 0), bar);
+
+        // Room between the icon and the bar's far side, so it grows away from the screen edge.
+        double room = Edge switch
+        {
+            AppBarEdge.Bottom => origin.Y,
+            AppBarEdge.Top => bar.ActualHeight - origin.Y - size,
+            AppBarEdge.Left => bar.ActualWidth - origin.X - size,
+            _ => origin.X,
+        };
+        double shift = Math.Clamp(room - grow - 2, 0, grow);
+        double x = Edge switch { AppBarEdge.Left => shift, AppBarEdge.Right => -shift, _ => 0 };
+        double y = Edge switch { AppBarEdge.Top => shift, AppBarEdge.Bottom => -shift, _ => 0 };
+
+        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleXProperty, scale, animate);
+        Animate(IconScale, System.Windows.Media.ScaleTransform.ScaleYProperty, scale, animate);
+        Animate(IconShift, System.Windows.Media.TranslateTransform.XProperty, x, animate);
+        Animate(IconShift, System.Windows.Media.TranslateTransform.YProperty, y, animate);
+    }
+
+    private static void Animate(System.Windows.Media.Animation.Animatable target, DependencyProperty property, double to, bool animate)
+    {
+        if (animate)
+        {
+            target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            });
+        }
+        else
+        {
+            target.BeginAnimation(property, null);
+            target.SetValue(property, to);
+        }
+    }
 
     private void Attach(TaskButtonModel? model)
     {
