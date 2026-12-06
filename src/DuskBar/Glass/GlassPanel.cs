@@ -14,6 +14,10 @@ internal sealed class GlassPanel : FrameworkElement
     public static readonly DependencyProperty FrostProperty = Visual(nameof(Frost), 1.0);
     public static readonly DependencyProperty SaturationProperty = Visual(nameof(Saturation), 0.0);
     public static readonly DependencyProperty BrightnessProperty = Visual(nameof(Brightness), 0.0);
+    public static readonly DependencyProperty ModelProperty = Visual(nameof(Model), "");
+    public static readonly DependencyProperty ClarityProperty = Visual(nameof(Clarity), 0.0);
+    public static readonly DependencyProperty ToneProperty = Visual(nameof(Tone), 1.0);
+    public static readonly DependencyProperty InsetProperty = Visual(nameof(Inset), default(Thickness));
     public static readonly DependencyProperty TintProperty = Visual(nameof(Tint), Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
     public static readonly DependencyProperty FallbackProperty = Visual<Brush>(nameof(Fallback), Brushes.Black);
 
@@ -85,6 +89,14 @@ internal sealed class GlassPanel : FrameworkElement
 
     public double Brightness { get => (double)GetValue(BrightnessProperty); set => SetValue(BrightnessProperty, value); }
 
+    public string Model { get => (string)GetValue(ModelProperty); set => SetValue(ModelProperty, value); }
+
+    public double Clarity { get => (double)GetValue(ClarityProperty); set => SetValue(ClarityProperty, value); }
+
+    public double Tone { get => (double)GetValue(ToneProperty); set => SetValue(ToneProperty, value); }
+
+    public Thickness Inset { get => (Thickness)GetValue(InsetProperty); set => SetValue(InsetProperty, value); }
+
     public Color Tint { get => (Color)GetValue(TintProperty); set => SetValue(TintProperty, value); }
 
     public Brush Fallback { get => (Brush)GetValue(FallbackProperty); set => SetValue(FallbackProperty, value); }
@@ -99,13 +111,23 @@ internal sealed class GlassPanel : FrameworkElement
         SetResourceReference(TintProperty, "GlassTint");
         SetResourceReference(SaturationProperty, "GlassSaturation");
         SetResourceReference(BrightnessProperty, "GlassBrightness");
+        SetResourceReference(ModelProperty, "GlassModel");
+        SetResourceReference(ClarityProperty, "GlassClarity");
+        SetResourceReference(ToneProperty, "GlassTone");
         SetResourceReference(FallbackProperty, "GlassFallback");
     }
 
     protected override void OnInitialized(EventArgs e)
     {
         base.OnInitialized(e);
-        Margin = new Thickness(-Spill);
+        UpdateMargin();
+    }
+
+    private void UpdateMargin()
+    {
+        double spill = Spill;
+        Thickness inset = Inset;
+        Margin = new Thickness(inset.Left - spill, inset.Top - spill, inset.Right - spill, inset.Bottom - spill);
     }
 
     private double Spill => Plain ? 0 : Math.Ceiling(Refraction * 1.5 + Frost + 2);
@@ -122,9 +144,14 @@ internal sealed class GlassPanel : FrameworkElement
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.Property == RefractionProperty || e.Property == FrostProperty)
+        if (e.Property == RefractionProperty || e.Property == FrostProperty || e.Property == InsetProperty)
         {
-            Margin = new Thickness(-Spill);
+            UpdateMargin();
+        }
+
+        if (e.Property == ModelProperty && _effect != null)
+        {
+            _effect.UseModel(Model ?? "");
         }
 
         if (e.Property.OwnerType == typeof(GlassPanel))
@@ -179,7 +206,7 @@ internal sealed class GlassPanel : FrameworkElement
                 (left + right - ActualWidth) / 2, (top + bottom - ActualHeight) / 2));
             Set(LiquidGlassEffect.OpticsProperty, new Point4D(Refraction, ColorSplit, Highlight, Frost));
             Set(LiquidGlassEffect.TintProperty, Tint);
-            Set(LiquidGlassEffect.GradeProperty, new Point4D(Saturation, Brightness, 0, 0));
+            Set(LiquidGlassEffect.GradeProperty, Model == "Lenso" ? new Point4D(Clarity, Tone, 0, 0) : new Point4D(Saturation, Brightness, 0, 0));
         }
     }
 

@@ -73,7 +73,110 @@ internal sealed class LiquidGlassEffect : ShaderEffect
         }
         """;
 
-    private static PixelShader? _shader;
+    private const string LensoHlsl = """
+        sampler2D Input : register(s0);
+        sampler2D Backdrop : register(s1);
+        float4 Shape : register(c0);
+        float4 Map : register(c1);
+        float4 Optics : register(c2);
+        float4 Tint : register(c3);
+        float4 Element : register(c4);
+        float4 Grade : register(c5);
+
+        float3 sampleAt(float2 panelUv)
+        {
+            return tex2D(Backdrop, saturate(Map.xy + panelUv * Map.zw)).rgb;
+        }
+
+        float3 frosted(float2 uv, float2 radius)
+        {
+            float3 sum = 0;
+            float total = 0;
+            [unroll] for (int i = 0; i < 16; i++)
+            {
+                float f = sqrt((i + 0.5) / 16);
+                float a = i * 2.39996;
+                float w = exp(-2 * f * f);
+                sum += sampleAt(uv + radius * f * float2(cos(a), sin(a))) * w;
+                total += w;
+            }
+
+            return sum / total;
+        }
+
+        float curve9(float x, float a0, float a1, float a2, float a3, float a4, float a5, float a6, float a7, float a8)
+        {
+            float t = saturate(x) * 8;
+            return a0 + (a1 - a0) * saturate(t) + (a2 - a1) * saturate(t - 1) + (a3 - a2) * saturate(t - 2) + (a4 - a3) * saturate(t - 3)
+                 + (a5 - a4) * saturate(t - 4) + (a6 - a5) * saturate(t - 5) + (a7 - a6) * saturate(t - 6) + (a8 - a7) * saturate(t - 7);
+        }
+
+        float3 darkTone(float3 c)
+        {
+            float y = dot(c, float3(0.2126, 0.7152, 0.0722));
+            float b = curve9(y, 32, 62, 89, 113, 134, 151, 166, 177, 185) / 255;
+            float g = curve9(y, 1.27, 1.22, 1.18, 1.13, 1.08, 1.03, 0.98, 0.94, 0.89);
+            float3 apple = saturate(b + (c - y) * g);
+            float3 clear = saturate((saturate((c - 0.5) * 0.793 + 0.5) * 1.205));
+            float yc = dot(clear, float3(0.2126, 0.7152, 0.0722));
+            clear = saturate(yc + (clear - yc) * 1.117);
+            return lerp(apple, clear, Grade.x);
+        }
+
+        float4 main(float2 uv : TEXCOORD) : COLOR
+        {
+            float2 size = Element.xy;
+            float2 hs = Shape.xy * 0.5;
+            float r = min(Shape.z, min(hs.x, hs.y));
+            float2 p = uv * size - size * 0.5 - Element.zw;
+            float2 q = abs(p) - (hs - r);
+            float2 outside = max(q, 0);
+            float lo = length(outside);
+            float inside = r - (lo + min(max(q.x, q.y), 0));
+            float2 normal = lo > 0 ? outside / lo * sign(p) : (q.x > q.y ? float2(sign(p.x), 0) : float2(0, sign(p.y)));
+
+            float bezel = max(Shape.w, 0.001);
+            float shift = 0;
+            if (inside >= 0 && inside < bezel)
+            {
+                float t = max(0.001, inside / bezel);
+                float surface = pow(1 - pow(1 - t, 4), 0.25);
+                float incident = atan(pow(1 - t, 3) / pow(surface, 3));
+                shift = tan(incident - asin(sin(incident) / 1.5)) * (Optics.x + surface * bezel);
+            }
+
+            float2 d = -normal * shift / size;
+            float2 blur = Optics.w / size;
+            float3 c;
+            c.r = frosted(uv + d * (1 + Optics.y), blur).r;
+            c.g = frosted(uv + d, blur).g;
+            c.b = frosted(uv + d * (1 - Optics.y), blur).b;
+
+            c = lerp(c, darkTone(c), Grade.y);
+            c = lerp(c, Tint.rgb, Tint.a);
+
+            float height = Shape.y;
+            float y = p.y + hs.y;
+            float shadow = 6.5 / 255 * exp(-pow((y / height - 0.2) / 0.3, 2));
+            float reflection = 26.0 / 255 * exp(-(height - y) / (10.0 / 3));
+            c = saturate(c - shadow + reflection);
+
+            float edge = saturate(0.5 - abs(inside - 0.75));
+            c *= 1 - edge * (1 - 166.0 / 255);
+
+            float glint = pow(max(-normal.y, 0), 5);
+            float reflected = pow(max(normal.y, 0), 5);
+            float rim = exp(-pow((inside - 0.5) / 0.38, 2));
+            float bloom = exp(-pow(inside / 0.22, 2));
+            float light = saturate((rim * (0.015 + 0.25 * glint + 0.05 * reflected) + bloom * 0.02 * glint) * 0.8 * Optics.z);
+            c = lerp(c, float3(1, 1, 1), light);
+
+            float alpha = saturate(inside + 0.5);
+            return float4(c * alpha, alpha);
+        }
+        """;
+
+    private static readonly Dictionary<string, PixelShader> Shaders = new();
 
     public static readonly DependencyProperty InputProperty = RegisterPixelShaderSamplerProperty(nameof(Input), typeof(LiquidGlassEffect), 0);
     public static readonly DependencyProperty BackdropProperty = RegisterPixelShaderSamplerProperty(nameof(Backdrop), typeof(LiquidGlassEffect), 1);
@@ -94,7 +197,7 @@ internal sealed class LiquidGlassEffect : ShaderEffect
 
         try
         {
-            _shader ??= Compile();
+            ShaderFor("");
             return new LiquidGlassEffect();
         }
         catch (Exception ex)
@@ -106,7 +209,7 @@ internal sealed class LiquidGlassEffect : ShaderEffect
 
     private LiquidGlassEffect()
     {
-        PixelShader = _shader;
+        PixelShader = ShaderFor("");
         UpdateShaderValue(InputProperty);
         UpdateShaderValue(BackdropProperty);
         UpdateShaderValue(ShapeProperty);
@@ -136,9 +239,23 @@ internal sealed class LiquidGlassEffect : ShaderEffect
     private static DependencyProperty Constant(string name, int register) =>
         DependencyProperty.Register(name, typeof(Point4D), typeof(LiquidGlassEffect), new UIPropertyMetadata(default(Point4D), PixelShaderConstantCallback(register)));
 
-    internal static PixelShader Compile()
+    public void UseModel(string model) => PixelShader = ShaderFor(model);
+
+    public static PixelShader ShaderFor(string model)
     {
-        byte[] source = Encoding.ASCII.GetBytes(Hlsl);
+        string key = model == "Lenso" ? "Lenso" : "";
+        if (!Shaders.TryGetValue(key, out PixelShader? shader))
+        {
+            shader = Compile(key == "Lenso" ? LensoHlsl : Hlsl);
+            Shaders[key] = shader;
+        }
+
+        return shader;
+    }
+
+    internal static PixelShader Compile(string hlsl)
+    {
+        byte[] source = Encoding.ASCII.GetBytes(hlsl);
         int hr = D3DCompile(source, (nuint)source.Length, "LiquidGlass", IntPtr.Zero, IntPtr.Zero, "main", "ps_3_0",
             OptimizationLevel3, 0, out ID3DBlob? code, out ID3DBlob? errors);
         if (hr < 0 || code == null)

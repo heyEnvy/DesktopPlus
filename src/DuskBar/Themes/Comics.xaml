@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <FontFamily x:Key="BarFont">Comic Sans MS</FontFamily>
+    <DrawingBrush x:Key="BarBackground" TileMode="Tile" Viewport="0,0,9,9" ViewportUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#FFFFD43B">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,9,9" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#FFF5A800">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="4.5,4.5" RadiusX="1.8" RadiusY="1.8" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <SolidColorBrush x:Key="BarBorderBrush" Color="#FF111111" />
+    <Thickness x:Key="BarBorderThickness">0,3,0,0</Thickness>
+    <Thickness x:Key="BarPadding">6,0,6,0</Thickness>
+    <sys:Double x:Key="BarSizeDefault">52</sys:Double>
+
+    <SolidColorBrush x:Key="Foreground" Color="#FF111111" />
+    <SolidColorBrush x:Key="SubtleForeground" Color="#CC111111" />
+    <SolidColorBrush x:Key="StartLogoBrush" Color="#FF111111" />
+    <sys:Double x:Key="GlyphSize">18</sys:Double>
+
+    <Thickness x:Key="ButtonMargin">3,6,3,5</Thickness>
+    <CornerRadius x:Key="ButtonCornerRadius">7</CornerRadius>
+    <SolidColorBrush x:Key="ButtonRestBackground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF111111" />
+    <Thickness x:Key="ButtonBorderThickness">2,2,3,3</Thickness>
+    <SolidColorBrush x:Key="ButtonHoverBackground" Color="#FFFF6B6B" />
+    <SolidColorBrush x:Key="ButtonPressedBackground" Color="#FFE04848" />
+    <SolidColorBrush x:Key="ButtonActiveBackground" Color="#FF6CCBFF" />
+    <SolidColorBrush x:Key="FlashBackground" Color="#FFFF9F1C" />
+    <SolidColorBrush x:Key="IndicatorBrush" Color="#FF111111" />
+    <SolidColorBrush x:Key="ActiveIndicatorBrush" Color="#FFE23B3B" />
+
+    <SolidColorBrush x:Key="PopupBackground" Color="#FFFFFBEA" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#FF111111" />
+    <SolidColorBrush x:Key="PopupItemHover" Color="#66FFD43B" />
+    <SolidColorBrush x:Key="SearchBoxBackground" Color="#FFFFFFFF" />
+    <CornerRadius x:Key="PopupCornerRadius">10</CornerRadius>
+</ResourceDictionary>

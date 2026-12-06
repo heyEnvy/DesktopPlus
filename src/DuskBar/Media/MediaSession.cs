@@ -1,0 +1,163 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Windows.Media.Control;
+using Windows.Storage.Streams;
+using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+
+namespace DuskBar.Media;
+
+public sealed class MediaSession : INotifyPropertyChanged
+{
+    public static MediaSession Instance { get; } = new();
+
+    private readonly Dispatcher _ui = Application.Current.Dispatcher;
+    private SessionManager? _manager;
+    private Session? _session;
+    private bool _starting;
+    private int _refreshVersion;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public bool HasSession { get; private set; }
+    public bool IsPlaying { get; private set; }
+    public string Title { get; private set; } = "";
+    public string Artist { get; private set; } = "";
+    public ImageSource? Art { get; private set; }
+    public string PlayGlyph => IsPlaying ? "" : "";
+
+    public async void Start()
+    {
+        if (_manager != null || _starting)
+        {
+            return;
+        }
+
+        _starting = true;
+        try
+        {
+            _manager = await SessionManager.RequestAsync();
+            _manager.CurrentSessionChanged += (_, _) => _ui.BeginInvoke(() => Attach(_manager.GetCurrentSession()));
+            Attach(_manager.GetCurrentSession());
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Media sessions unavailable", ex);
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
+
+    public void PlayPause() => Send(s => s.TryTogglePlayPauseAsync());
+
+    public void Next() => Send(s => s.TrySkipNextAsync());
+
+    public void Previous() => Send(s => s.TrySkipPreviousAsync());
+
+    private async void Send(Func<Session, Windows.Foundation.IAsyncOperation<bool>> command)
+    {
+        if (_session is not { } session)
+        {
+            return;
+        }
+
+        try
+        {
+            await command(session);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Media command failed", ex);
+        }
+    }
+
+    private void Attach(Session? session)
+    {
+        if (_session != null)
+        {
+            _session.MediaPropertiesChanged -= Session_Changed;
+            _session.PlaybackInfoChanged -= Session_Changed;
+        }
+
+        _session = session;
+        if (session != null)
+        {
+            session.MediaPropertiesChanged += Session_Changed;
+            session.PlaybackInfoChanged += Session_Changed;
+        }
+
+        Refresh();
+    }
+
+    private void Session_Changed(Session sender, object args) => _ui.BeginInvoke(Refresh);
+
+    private async void Refresh()
+    {
+        int version = ++_refreshVersion;
+        Session? session = _session;
+        if (session == null)
+        {
+            Publish(false, false, "", "", null);
+            return;
+        }
+
+        try
+        {
+            var info = session.GetPlaybackInfo();
+            var props = await session.TryGetMediaPropertiesAsync();
+            ImageSource? art = props.Thumbnail == null ? null : await LoadArt(props.Thumbnail);
+            if (version != _refreshVersion)
+            {
+                return;
+            }
+
+            Publish(true, info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                props.Title ?? "", props.Artist ?? "", art);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Reading the media session failed", ex);
+        }
+    }
+
+    private static async Task<ImageSource?> LoadArt(IRandomAccessStreamReference reference)
+    {
+        try
+        {
+            using IRandomAccessStreamWithContentType stream = await reference.OpenReadAsync();
+            using var memory = new MemoryStream();
+            await stream.AsStreamForRead().CopyToAsync(memory);
+            memory.Position = 0;
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.StreamSource = memory;
+            image.DecodePixelWidth = 160;
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private void Publish(bool has, bool playing, string title, string artist, ImageSource? art)
+    {
+        HasSession = has;
+        IsPlaying = playing;
+        Title = title;
+        Artist = artist;
+        Art = art;
+        foreach (string name in (string[])[nameof(HasSession), nameof(IsPlaying), nameof(Title), nameof(Artist), nameof(Art), nameof(PlayGlyph)])
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+}

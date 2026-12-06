@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -83,8 +83,17 @@ public partial class TaskButton : UserControl
     private static readonly System.Windows.Media.Animation.IEasingFunction MagnifyEase =
         new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
 
-    private static void Animate(System.Windows.Media.Animation.Animatable target, DependencyProperty property, double to) =>
+    private static void Animate(System.Windows.Media.Animation.Animatable target, DependencyProperty property, double to)
+    {
+        if (!Config.Performance.Animations)
+        {
+            target.BeginAnimation(property, null);
+            target.SetValue(property, to);
+            return;
+        }
+
         target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(140)) { EasingFunction = MagnifyEase });
+    }
 
     private void Attach(TaskButtonModel? model)
     {

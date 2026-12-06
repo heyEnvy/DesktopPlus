@@ -9,6 +9,8 @@ internal static class AppPaths
 
     public static string UserThemesDir => Directory.CreateDirectory(Path.Combine(DataDir, "Themes")).FullName;
 
+    public static string IconsDir => Directory.CreateDirectory(Path.Combine(DataDir, "Icons")).FullName;
+
     public static string LogFile => Path.Combine(DataDir, "duskbar.log");
 
     public static string ExePath => Environment.ProcessPath!;

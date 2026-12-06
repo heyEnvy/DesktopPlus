@@ -10,3 +10,15 @@ RetroBar - https://github.com/dremin/RetroBar
   - Bar/BarManager.cs: reopening bars on display changes and Explorer restarts, the WinForms screen-cache reset
   - Bar/WindowPreview.cs: the approach of registering DWM thumbnails into a popup
   - Bar/SmallControls.cs: the Show desktop toggle command (407) and desktop peek
+
+Tabler Icons - https://github.com/tabler/tabler-icons
+  MIT License (full text in licenses/tabler-icons.txt). A subset of the icon font
+  ships as Assets/tabler-icons.ttf.
+
+Lenso UI - https://github.com/LioRael/lenso-ui
+  MIT License, Copyright (c) 2026 Lenso contributors; glass shader equations
+  MIT License, Copyright (c) 2026 Kelvin Zhang; dark material tone samples
+  MIT License, Copyright (c) 2026 Kelvin Zhang and Moein Saharkhiz (full texts in
+  licenses/lenso-ui.txt). The Liquid Glass shader in Glass/LiquidGlassEffect.cs
+  ports the Snell refraction profile, dispersion, dark material tone curve, shading
+  and rim light from packages/glass/shaders/ios27.frag and material-tone.ts.

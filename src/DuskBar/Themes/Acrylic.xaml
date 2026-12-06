@@ -1,0 +1,7 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="BarMaterial">Wallpaper</sys:String>
+    <sys:Double x:Key="WallpaperBlur">40</sys:Double>
+    <SolidColorBrush x:Key="BarBackground" Color="#99141418" />
+</ResourceDictionary>

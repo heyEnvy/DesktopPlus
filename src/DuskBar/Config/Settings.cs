@@ -15,9 +15,18 @@ public enum MiddleClickAction { NewWindow, CloseWindow, Nothing }
 public enum StartAction { Launcher, WindowsStart }
 public enum BarSize { Small, Default, Large }
 public enum MagnifyStrength { Subtle, Medium, Strong }
-public enum StartIcon { Windows, WindowsColor, Moon, Dots, Orb }
+public enum StartIcon { Windows, WindowsColor, WindowsFlag, Moon, Dots, Orb }
 public enum SearchIcon { Magnifier, Sparkle, SearchBox }
 public enum SearchAction { DuskBarSearch, WindowsSearch }
+public enum TaskAnimation { None, Smooth, Bounce }
+public enum WinKeyAction { Search, Start, WindowsStart }
+public enum AccentSource { Wallpaper, Windows, Theme }
+public enum ShellButtonsPlace { WithApps, BarStart }
+public enum DockItem { Start, Search, TaskView, Apps, Tabs, Media, Tray, Language, Clock, ShowDesktop, System, Separator, Spacer }
+public enum DockWidth { Full, Fit }
+public enum DockAlign { Start, Center, End }
+
+public enum WidgetShape { Theme, Square, Rounded, Pill, Leaf, Bubble }
 
 public sealed class Settings : INotifyPropertyChanged
 {
@@ -39,6 +48,18 @@ public sealed class Settings : INotifyPropertyChanged
 
     private TaskAlignment _alignment = TaskAlignment.Center;
     public TaskAlignment Alignment { get => _alignment; set => Set(ref _alignment, value); }
+
+    private ShellButtonsPlace _shellButtonsPlace = ShellButtonsPlace.WithApps;
+    public ShellButtonsPlace ShellButtonsPlace { get => _shellButtonsPlace; set => Set(ref _shellButtonsPlace, value); }
+
+    private int _taskOffset;
+    public int TaskOffset { get => _taskOffset; set => Set(ref _taskOffset, Math.Clamp(value, -600, 600)); }
+
+    private TaskAnimation _taskAnimation = TaskAnimation.Smooth;
+    public TaskAnimation TaskAnimation { get => _taskAnimation; set => Set(ref _taskAnimation, value); }
+
+    private string _barColor = "";
+    public string BarColor { get => _barColor; set => Set(ref _barColor, (value ?? "").Trim()); }
 
     private bool _autoHide;
     public bool AutoHide { get => _autoHide; set => Set(ref _autoHide, value); }
@@ -98,12 +119,131 @@ public sealed class Settings : INotifyPropertyChanged
 
     private StartAction _startAction = StartAction.Launcher;
     public StartAction StartAction { get => _startAction; set => Set(ref _startAction, value); }
-
-    private bool _winKeyOpensStart = true;
-    public bool WinKeyOpensStart { get => _winKeyOpensStart; set => Set(ref _winKeyOpensStart, value); }
+    private WinKeyAction _winKey = WinKeyAction.Search;
+    public WinKeyAction WinKey { get => _winKey; set => Set(ref _winKey, value); }
 
     private StartIcon _startIcon = StartIcon.Windows;
     public StartIcon StartIcon { get => _startIcon; set => Set(ref _startIcon, value); }
+
+    private string _startIconFile = "";
+    public string StartIconFile { get => _startIconFile; set => Set(ref _startIconFile, value ?? ""); }
+
+    private string _searchIconFile = "";
+    public string SearchIconFile { get => _searchIconFile; set => Set(ref _searchIconFile, value ?? ""); }
+
+    private bool _forceThemeIcons;
+    public bool ForceThemeIcons { get => _forceThemeIcons; set => Set(ref _forceThemeIcons, value); }
+
+    private PerformanceMode _performancePluggedIn = PerformanceMode.Off;
+    public PerformanceMode PerformancePluggedIn { get => _performancePluggedIn; set => Set(ref _performancePluggedIn, value); }
+
+    private PerformanceMode _performanceOnBattery = PerformanceMode.Minimal;
+    public PerformanceMode PerformanceOnBattery { get => _performanceOnBattery; set => Set(ref _performanceOnBattery, value); }
+
+    private PerformanceMode _performanceOnSaver = PerformanceMode.Extreme;
+    public PerformanceMode PerformanceOnSaver { get => _performanceOnSaver; set => Set(ref _performanceOnSaver, value); }
+
+    private AccentSource _accentSource = AccentSource.Wallpaper;
+    public AccentSource AccentSource { get => _accentSource; set => Set(ref _accentSource, value); }
+
+    private bool _clockWidget;
+    public bool ClockWidget { get => _clockWidget; set => Set(ref _clockWidget, value); }
+
+    private bool _systemWidget;
+    public bool SystemWidget { get => _systemWidget; set => Set(ref _systemWidget, value); }
+
+    private bool _mediaWidget;
+    public bool MediaWidget { get => _mediaWidget; set => Set(ref _mediaWidget, value); }
+
+    private Dictionary<string, double[]> _widgetPositions = new();
+    public Dictionary<string, double[]> WidgetPositions { get => _widgetPositions; set => Set(ref _widgetPositions, value ?? new()); }
+
+    private string _widgetTheme = "Dark";
+    public string WidgetTheme { get => _widgetTheme; set => Set(ref _widgetTheme, string.IsNullOrWhiteSpace(value) ? "Dark" : value); }
+
+    private string _liveWallpaper = "";
+    public string LiveWallpaper { get => _liveWallpaper; set => Set(ref _liveWallpaper, value ?? ""); }
+
+    private Wallpaper.VideoFit _liveWallpaperFit = Wallpaper.VideoFit.Fill;
+    public Wallpaper.VideoFit LiveWallpaperFit { get => _liveWallpaperFit; set => Set(ref _liveWallpaperFit, value); }
+
+    private Dictionary<string, string> _liveWallpaperScreens = new();
+    public Dictionary<string, string> LiveWallpaperScreens { get => _liveWallpaperScreens; set => Set(ref _liveWallpaperScreens, value ?? new()); }
+
+    private bool _liveWallpaperPauseCovered = true;
+    public bool LiveWallpaperPauseCovered { get => _liveWallpaperPauseCovered; set => Set(ref _liveWallpaperPauseCovered, value); }
+
+    private string _widgetFont = "";
+    public string WidgetFont { get => _widgetFont; set => Set(ref _widgetFont, value ?? ""); }
+
+    private WidgetShape _widgetShape = WidgetShape.Theme;
+    public WidgetShape WidgetShape { get => _widgetShape; set => Set(ref _widgetShape, value); }
+
+    private bool _widgetAutoContrast = true;
+    public bool WidgetAutoContrast { get => _widgetAutoContrast; set => Set(ref _widgetAutoContrast, value); }
+
+    private bool _lockWidgets;
+    public bool LockWidgets { get => _lockWidgets; set => Set(ref _lockWidgets, value); }
+
+    private bool _secondBar;
+    public bool SecondBar { get => _secondBar; set => Set(ref _secondBar, value); }
+
+    private AppBarEdge _secondBarEdge = AppBarEdge.Top;
+    public AppBarEdge SecondBarEdge { get => _secondBarEdge; set => Set(ref _secondBarEdge, value); }
+
+    private List<DockItem> _dockItems = [DockItem.Tabs, DockItem.Spacer, DockItem.Media, DockItem.Tray, DockItem.Language, DockItem.Clock];
+    public List<DockItem> DockItems { get => _dockItems; set => Set(ref _dockItems, CleanDockItems(value)); }
+
+    private string _dockTheme = "";
+    public string DockTheme { get => _dockTheme; set => Set(ref _dockTheme, value ?? ""); }
+
+    private DockWidth _dockWidth = DockWidth.Full;
+    public DockWidth DockWidth { get => _dockWidth; set => Set(ref _dockWidth, value); }
+
+    private DockAlign _dockAlign = DockAlign.Center;
+    public DockAlign DockAlign { get => _dockAlign; set => Set(ref _dockAlign, value); }
+
+    private int _dockSize = 40;
+    public int DockSize { get => _dockSize; set => Set(ref _dockSize, Math.Clamp(value, 24, 96)); }
+
+    private int _dockGap;
+    public int DockGap { get => _dockGap; set => Set(ref _dockGap, Math.Clamp(value, 0, 40)); }
+
+    private int _dockRadius = -1;
+    public int DockRadius { get => _dockRadius; set => Set(ref _dockRadius, Math.Clamp(value, -1, 48)); }
+
+    private int _dockOpacity = 100;
+    public int DockOpacity { get => _dockOpacity; set => Set(ref _dockOpacity, Math.Clamp(value, 0, 100)); }
+
+    private string _dockColor = "";
+    public string DockColor { get => _dockColor; set => Set(ref _dockColor, (value ?? "").Trim()); }
+
+    private bool _dockReserve = true;
+    public bool DockReserve { get => _dockReserve; set => Set(ref _dockReserve, value); }
+
+    private bool _dockAutoHide;
+    public bool DockAutoHide { get => _dockAutoHide; set => Set(ref _dockAutoHide, value); }
+
+    internal static List<DockItem> CleanDockItems(IEnumerable<DockItem>? items)
+    {
+        var clean = new List<DockItem>();
+        foreach (DockItem item in items ?? [])
+        {
+            if (Enum.IsDefined(item) && (item is DockItem.Separator or DockItem.Spacer || !clean.Contains(item)))
+            {
+                clean.Add(item);
+            }
+        }
+
+        return clean;
+    }
+
+    private bool _showWindowTabs;
+    public bool ShowWindowTabs { get => _showWindowTabs; set => Set(ref _showWindowTabs, value); }
+
+
+    private bool _showMedia = true;
+    public bool ShowMedia { get => _showMedia; set => Set(ref _showMedia, value); }
 
     private bool _showSearch = true;
     public bool ShowSearch { get => _showSearch; set => Set(ref _showSearch, value); }
@@ -163,6 +303,12 @@ public sealed class Settings : INotifyPropertyChanged
             if (File.Exists(AppPaths.SettingsFile))
             {
                 Instance = JsonSerializer.Deserialize<Settings>(File.ReadAllText(AppPaths.SettingsFile), JsonOptions) ?? new Settings();
+                Instance._theme = Instance.Theme switch
+                {
+                    "Dock" => "MacDock",
+                    "Lenso Glass" => "Liquid Glass",
+                    _ => Instance.Theme,
+                };
             }
         }
         catch (Exception ex)

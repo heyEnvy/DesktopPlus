@@ -32,7 +32,7 @@
                     <Grid Width="28" Height="28" Margin="0,0,12,0" DockPanel.Dock="Left">
                         <Image Source="{Binding Item.LargeIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
                         <Border x:Name="SettingChip" CornerRadius="7" Background="{DynamicResource PopupItemHover}" Visibility="Collapsed">
-                            <TextBlock Text="&#xE713;" Style="{DynamicResource GlyphStyle}" FontSize="14" />
+                            <TextBlock Text="&#xEB20;" Style="{DynamicResource GlyphStyle}" FontSize="14" />
                         </Border>
                     </Grid>
                     <TextBlock x:Name="Kind" Text="Settings" DockPanel.Dock="Right" FontSize="11" Margin="12,0,6,0" VerticalAlignment="Center"
@@ -81,7 +81,7 @@
             <Border x:Name="SearchBox" CornerRadius="22" Background="{DynamicResource SearchBoxBackground}" Height="44" Padding="16,0"
                     BorderThickness="1" BorderBrush="{DynamicResource PopupBorderBrush}">
                 <Grid>
-                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE721;" FontSize="16" HorizontalAlignment="Left" Foreground="{DynamicResource SubtleForeground}" />
+                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEB1C;" FontSize="16" HorizontalAlignment="Left" Foreground="{DynamicResource SubtleForeground}" />
                     <TextBlock x:Name="Placeholder" Text="Search apps, settings and tools" Margin="34,0,0,0" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
                     <TextBox x:Name="Query" Margin="30,0,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
                              Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}" FontSize="14"
@@ -111,20 +111,20 @@
             <DockPanel Grid.Row="2" Height="44">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                     <Button Style="{DynamicResource BarButtonStyle}" ToolTip="File Explorer" Click="Explorer_Click">
-                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEC50;" />
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xFAF7;" />
                     </Button>
                     <Button Style="{DynamicResource BarButtonStyle}" ToolTip="Settings" Click="SettingsApp_Click">
-                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE713;" />
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEB20;" />
                     </Button>
                     <Button x:Name="PowerButton" Style="{DynamicResource BarButtonStyle}" ToolTip="Power" Click="Power_Click">
                         <Button.ContextMenu>
                             <ContextMenu Placement="Top" />
                         </Button.ContextMenu>
-                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE7E8;" />
+                        <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEB0D;" />
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE77B;" Margin="6,0,10,0" />
+                    <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEB4D;" Margin="6,0,10,0" />
                     <TextBlock x:Name="UserName" VerticalAlignment="Center" FontSize="13" />
                 </StackPanel>
             </DockPanel>

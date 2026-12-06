@@ -13,7 +13,16 @@ internal static class ThemeManager
     {
         [BuiltIn] = Pack("Black"),
         ["Liquid Glass"] = Pack("LiquidGlass"),
-        ["Dock"] = Pack("Dock"),
+        ["MacDock"] = Pack("Dock"),
+        ["Blur"] = Pack("Blur"),
+        ["Acrylic"] = Pack("Acrylic"),
+        ["Clear"] = Pack("Clear"),
+        ["Bubbles"] = Pack("Bubbles"),
+        ["Floating"] = Pack("Floating"),
+        ["Windows XP"] = Pack("WindowsXP"),
+        ["Windows Vista"] = Pack("WindowsVista"),
+        ["Windows 7"] = Pack("Windows7"),
+        ["Comics"] = Pack("Comics"),
     };
 
     public static IReadOnlyList<string> Available() =>
@@ -25,30 +34,75 @@ internal static class ThemeManager
     public static void Apply(string name)
     {
         var merged = Application.Current.Resources.MergedDictionaries;
-        merged.Clear();
-        merged.Add(new ResourceDictionary { Source = ControlsUri });
-        merged.Add(new ResourceDictionary { Source = Shipped[BuiltIn] });
+        if (merged.Count == 0)
+        {
+            merged.Add(new ResourceDictionary { Source = ControlsUri });
+        }
 
+        while (merged.Count > 1)
+        {
+            merged.RemoveAt(merged.Count - 1);
+        }
+
+        foreach (ResourceDictionary dictionary in Load(name))
+        {
+            merged.Add(dictionary);
+        }
+    }
+
+    public static ResourceDictionary ForWindow(string name)
+    {
+        var window = new ResourceDictionary();
+        foreach (ResourceDictionary dictionary in Load(name))
+        {
+            foreach (string key in AccentColor.Keys)
+            {
+                dictionary.Remove(key);
+            }
+
+            window.MergedDictionaries.Add(dictionary);
+        }
+
+        return window;
+    }
+
+    private static List<ResourceDictionary> Load(string name)
+    {
+        var list = new List<ResourceDictionary> { new() { Source = Shipped[BuiltIn] } };
         if (Shipped.TryGetValue(name, out Uri? shipped))
         {
             if (!string.Equals(name, BuiltIn, StringComparison.OrdinalIgnoreCase))
             {
-                merged.Add(new ResourceDictionary { Source = shipped });
+                list.Add(new ResourceDictionary { Source = shipped });
             }
 
-            return;
+            return list;
         }
 
         string file = Path.Combine(AppPaths.UserThemesDir, name + ".xaml");
         try
         {
             using FileStream stream = File.OpenRead(file);
-            merged.Add((ResourceDictionary)XamlReader.Load(stream));
+            list.Add((ResourceDictionary)XamlReader.Load(stream));
         }
         catch (Exception ex)
         {
             Log.Error($"Theme '{name}' failed to load", ex);
         }
+
+        return list;
+    }
+
+    public static void PinDark(FrameworkElement element)
+    {
+        var dark = new ResourceDictionary { Source = Shipped[BuiltIn] };
+        var pinned = new ResourceDictionary();
+        foreach (string key in (string[])["Foreground", "SubtleForeground", "PopupBackground", "PopupBorderBrush", "PopupItemHover", "SearchBoxBackground", "BarFont", "BarFontSize", "GlyphSize", "ButtonRestBackground", "ButtonBorderBrush", "ButtonBorderThickness", "ButtonHoverBackground", "ButtonPressedBackground"])
+        {
+            pinned[key] = dark[key];
+        }
+
+        element.Resources.MergedDictionaries.Add(pinned);
     }
 
     private static Uri Pack(string file) => new($"pack://application:,,,/DuskBar;component/Themes/{file}.xaml");

@@ -27,7 +27,7 @@ public sealed class TrayArea : UserControl
     {
         _chevron.SetResourceReference(StyleProperty, "BarButtonStyle");
         _chevron.MinWidth = 24;
-        var chevronGlyph = new TextBlock { Text = "", FontSize = 12 };
+        var chevronGlyph = new TextBlock { Text = "", FontSize = 12 };
         chevronGlyph.SetResourceReference(StyleProperty, "GlyphStyle");
         _chevron.Content = chevronGlyph;
         _chevron.Click += (_, _) => _overflow!.IsOpen = !_overflow.IsOpen;
@@ -49,6 +49,17 @@ public sealed class TrayArea : UserControl
         Content = _row;
     }
 
+    internal void SetOrientation(Orientation orientation)
+    {
+        if (_row.Orientation == orientation)
+        {
+            return;
+        }
+
+        _row.Orientation = orientation;
+        _pinned.ItemsPanel = Panel(orientation);
+    }
+
     internal void Attach(NotificationArea area, Taskbar host)
     {
         _area = area;
@@ -58,6 +69,7 @@ public sealed class TrayArea : UserControl
         ((INotifyCollectionChanged)area.UnpinnedIcons).CollectionChanged += Unpinned_CollectionChanged;
         host.LocationChanged += (_, _) => SetTrayHost();
         host.SizeChanged += (_, _) => SetTrayHost();
+        IsVisibleChanged += (_, _) => SetTrayHost();
         UpdateChevron();
     }
 
@@ -79,7 +91,7 @@ public sealed class TrayArea : UserControl
 
     private void SetTrayHost()
     {
-        if (_host?.Screen.Primary == true && _area != null)
+        if (_host?.Screen.Primary == true && _area != null && IsVisible)
         {
             _area.SetTrayHostSizeData(new TrayHostSizeData { edge = (NativeMethods.ABEdge)_host.AppBarEdge, rc = _host.WindowRect });
         }

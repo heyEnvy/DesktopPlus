@@ -1,0 +1,45 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="StartStyle">Orb</sys:String>
+    <sys:String x:Key="ThemeStartIcon">WindowsFlag</sys:String>
+    <sys:String x:Key="BarMaterial">Wallpaper</sys:String>
+    <sys:Double x:Key="WallpaperBlur">22</sys:Double>
+    <sys:Double x:Key="BarSizeDefault">44</sys:Double>
+    <sys:Double x:Key="TaskIconSize">28</sys:Double>
+    <sys:Double x:Key="ButtonWidth">56</sys:Double>
+    <Thickness x:Key="BarBorderThickness">0,1,0,0</Thickness>
+    <SolidColorBrush x:Key="BarBorderBrush" Color="#90FFFFFF" />
+    <LinearGradientBrush x:Key="BarBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#7A6E95BE" />
+        <GradientStop Offset="0.5" Color="#8A2E4C6E" />
+        <GradientStop Offset="1" Color="#A0172A40" />
+    </LinearGradientBrush>
+    <Color x:Key="OrbGlow">#B070D8FF</Color>
+    <RadialGradientBrush x:Key="OrbFill" GradientOrigin="0.5,0.9" Center="0.5,0.75" RadiusX="0.75" RadiusY="0.75">
+        <GradientStop Offset="0" Color="#FF7FE0FF" />
+        <GradientStop Offset="0.45" Color="#FF2A86D0" />
+        <GradientStop Offset="1" Color="#FF0B3C74" />
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="OrbRim" Color="#FF123A66" />
+
+    <Thickness x:Key="ButtonMargin">2,3,2,3</Thickness>
+    <CornerRadius x:Key="ButtonCornerRadius">4</CornerRadius>
+    <SolidColorBrush x:Key="ButtonRestBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+    <Thickness x:Key="ButtonBorderThickness">1</Thickness>
+    <LinearGradientBrush x:Key="ButtonHoverBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#50FFFFFF" />
+        <GradientStop Offset="1" Color="#18FFFFFF" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ButtonActiveBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#60FFFFFF" />
+        <GradientStop Offset="1" Color="#22FFFFFF" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="IndicatorBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ActiveIndicatorBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="PopupBackground" Color="#F2142538" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#FF6E8FB5" />
+    <SolidColorBrush x:Key="PopupItemHover" Color="#402A86D0" />
+    <CornerRadius x:Key="PopupCornerRadius">6</CornerRadius>
+</ResourceDictionary>

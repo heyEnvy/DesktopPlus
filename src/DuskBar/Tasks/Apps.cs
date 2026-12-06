@@ -115,7 +115,7 @@ internal static partial class Apps
             ? IdentityOf(launchPath).ExePath
             : launchPath;
 
-        if (target != null && File.Exists(target))
+        if (target != null && (File.Exists(target) || Directory.Exists(target)))
         {
             Process.Start("explorer.exe", $"/select,\"{target}\"");
         }

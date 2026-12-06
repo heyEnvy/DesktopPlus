@@ -5,32 +5,36 @@
     <sys:String x:Key="BarMaterial">Glass</sys:String>
     <SolidColorBrush x:Key="BarBackground" Color="Transparent" />
     <Thickness x:Key="BarBorderThickness">0</Thickness>
-    <Thickness x:Key="BarPadding">8,0,8,0</Thickness>
+    <Thickness x:Key="BarPadding">6,0,6,0</Thickness>
 
-    <sys:Double x:Key="BarSizeSmall">56</sys:Double>
-    <sys:Double x:Key="BarSizeDefault">68</sys:Double>
-    <sys:Double x:Key="BarSizeLarge">80</sys:Double>
-    <sys:Double x:Key="PillGap">6</sys:Double>
-    <sys:Double x:Key="PillRadius">18</sys:Double>
-    <Thickness x:Key="PillPadding">6,0,6,0</Thickness>
+    <sys:Double x:Key="BarSizeSmall">42</sys:Double>
+    <sys:Double x:Key="BarSizeDefault">51</sys:Double>
+    <sys:Double x:Key="BarSizeLarge">60</sys:Double>
+    <sys:Double x:Key="PillGap">4.5</sys:Double>
+    <sys:Double x:Key="PillRadius">13.5</sys:Double>
+    <Thickness x:Key="PillPadding">4.5,0,4.5,0</Thickness>
 
-    <sys:Double x:Key="ButtonWidth">52</sys:Double>
-    <sys:Double x:Key="TaskIconSize">40</sys:Double>
-    <sys:Double x:Key="GlyphSize">20</sys:Double>
-    <Thickness x:Key="ButtonMargin">1,4,1,4</Thickness>
-    <CornerRadius x:Key="ButtonCornerRadius">10</CornerRadius>
+    <sys:Double x:Key="ButtonWidth">39</sys:Double>
+    <sys:Double x:Key="TaskIconSize">30</sys:Double>
+    <sys:Double x:Key="GlyphSize">15</sys:Double>
+    <sys:Double x:Key="ShellIconSize">13.5</sys:Double>
+    <sys:Double x:Key="SparkleSize">12</sys:Double>
+    <sys:Double x:Key="SearchPillHeight">22.5</sys:Double>
+    <sys:Double x:Key="BarFontSize">11</sys:Double>
+    <Thickness x:Key="ButtonMargin">0.75,3,0.75,3</Thickness>
+    <CornerRadius x:Key="ButtonCornerRadius">7.5</CornerRadius>
     <SolidColorBrush x:Key="ButtonHoverBackground" Color="#14FFFFFF" />
     <SolidColorBrush x:Key="ButtonPressedBackground" Color="#0AFFFFFF" />
     <SolidColorBrush x:Key="ButtonActiveBackground" Color="Transparent" />
 
-    <sys:Double x:Key="IndicatorWidth">4</sys:Double>
-    <sys:Double x:Key="ActiveIndicatorWidth">4</sys:Double>
-    <sys:Double x:Key="IndicatorHeight">4</sys:Double>
+    <sys:Double x:Key="IndicatorWidth">3</sys:Double>
+    <sys:Double x:Key="ActiveIndicatorWidth">3</sys:Double>
+    <sys:Double x:Key="IndicatorHeight">3</sys:Double>
     <SolidColorBrush x:Key="IndicatorBrush" Color="#99FFFFFF" />
     <SolidColorBrush x:Key="ActiveIndicatorBrush" Color="#FFFFFFFF" />
 
-    <sys:Double x:Key="GlassRefraction">14</sys:Double>
-    <sys:Double x:Key="GlassBezel">20</sys:Double>
+    <sys:Double x:Key="GlassRefraction">10.5</sys:Double>
+    <sys:Double x:Key="GlassBezel">15</sys:Double>
     <sys:Double x:Key="GlassColorSplit">0.12</sys:Double>
     <sys:Double x:Key="GlassHighlight">0.9</sys:Double>
     <sys:Double x:Key="GlassFrost">2</sys:Double>

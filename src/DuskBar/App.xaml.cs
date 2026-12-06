@@ -44,6 +44,8 @@ public partial class App : Application
 
         ApplyFirstRunDefaults();
         ThemeManager.Apply(Settings.Instance.Theme);
+        AccentColor.Start();
+        Performance.Start();
 
         ShellConfig config = ShellManager.DefaultShellConfig;
         config.PinnedNotifyIcons = Settings.Instance.PinnedTrayIcons.ToArray();
@@ -57,6 +59,8 @@ public partial class App : Application
         ChangeWindowMessageFilterEx(_shell.NotificationArea.Handle, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
 
         _bars = new BarManager(_shell);
+        Widgets.WidgetManager.Start();
+        Wallpaper.LiveWallpaper.Start();
 
         Settings.Instance.PropertyChanged += (_, args) =>
         {
@@ -130,6 +134,7 @@ public partial class App : Application
         Settings.Instance.SaveNow();
 
         TaskbarGuard.ConsumeKeepHidden();
+        Wallpaper.LiveWallpaper.Stop();
 
         try
         {

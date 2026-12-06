@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="StartStyle">Xp</sys:String>
+    <sys:String x:Key="ThemeStartIcon">WindowsFlag</sys:String>
+    <FontFamily x:Key="BarFont">Tahoma, Segoe UI</FontFamily>
+    <sys:Double x:Key="BarSizeSmall">36</sys:Double>
+    <sys:Double x:Key="BarSizeDefault">40</sys:Double>
+    <sys:Double x:Key="BarSizeLarge">48</sys:Double>
+    <sys:Double x:Key="TaskIconSize">20</sys:Double>
+    <Thickness x:Key="BarPadding">0,0,0,0</Thickness>
+    <Thickness x:Key="BarBorderThickness">0,1,0,0</Thickness>
+    <SolidColorBrush x:Key="BarBorderBrush" Color="#FF5A8EEC" />
+    <LinearGradientBrush x:Key="BarBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF3D80EE" />
+        <GradientStop Offset="0.08" Color="#FF2A66DE" />
+        <GradientStop Offset="0.5" Color="#FF245DD8" />
+        <GradientStop Offset="0.92" Color="#FF2155CC" />
+        <GradientStop Offset="1" Color="#FF1A45AA" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CornerBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF1AA0F0" />
+        <GradientStop Offset="0.5" Color="#FF0F8BE0" />
+        <GradientStop Offset="1" Color="#FF0C73C8" />
+    </LinearGradientBrush>
+
+    <Thickness x:Key="ButtonMargin">2,4,2,3</Thickness>
+    <CornerRadius x:Key="ButtonCornerRadius">3</CornerRadius>
+    <LinearGradientBrush x:Key="ButtonRestBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF4C8FF5" />
+        <GradientStop Offset="1" Color="#FF3070E6" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#661A3E9A" />
+    <Thickness x:Key="ButtonBorderThickness">1</Thickness>
+    <SolidColorBrush x:Key="ButtonHoverBackground" Color="#FF5B9CF8" />
+    <SolidColorBrush x:Key="ButtonPressedBackground" Color="#FF1E4FB8" />
+    <SolidColorBrush x:Key="ButtonActiveBackground" Color="#FF1E52BE" />
+    <SolidColorBrush x:Key="IndicatorBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ActiveIndicatorBrush" Color="Transparent" />
+
+    <SolidColorBrush x:Key="PopupBackground" Color="#F8173A86" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#FF2155CC" />
+    <SolidColorBrush x:Key="PopupItemHover" Color="#40FFFFFF" />
+    <CornerRadius x:Key="PopupCornerRadius">6</CornerRadius>
+    <SolidColorBrush x:Key="SearchBoxBackground" Color="#FF0F2E6E" />
+    <SolidColorBrush x:Key="StartLogoBrush" Color="#FFFFFFFF" />
+</ResourceDictionary>

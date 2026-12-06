@@ -22,6 +22,26 @@ public abstract class BarButton : Button
     {
     }
 
+    protected void FitToWidth(UIElement inner, bool fit)
+    {
+        if (Content is Viewbox box)
+        {
+            box.Child = null;
+        }
+
+        if (fit)
+        {
+            MinWidth = 0;
+        }
+        else
+        {
+            ClearValue(MinWidthProperty);
+        }
+
+        Content = null;
+        Content = fit ? new Viewbox { Child = inner, StretchDirection = StretchDirection.DownOnly } : inner;
+    }
+
     protected static TextBlock Text(string styleKey, string text = "")
     {
         var block = new TextBlock { Text = text };
@@ -35,14 +55,34 @@ public sealed class ClockButton : BarButton
     private readonly TextBlock _time = Text("BarTextStyle");
     private readonly TextBlock _date = Text("BarTextStyle");
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
+    private readonly StackPanel _stack = new() { Margin = new Thickness(8, 0, 8, 0) };
+    private bool _vertical;
+
+    public bool Vertical
+    {
+        get => _vertical;
+        set
+        {
+            if (_vertical == value)
+            {
+                return;
+            }
+
+            _vertical = value;
+            var align = value ? HorizontalAlignment.Center : HorizontalAlignment.Right;
+            _time.HorizontalAlignment = _date.HorizontalAlignment = align;
+            _stack.Margin = value ? new Thickness(2, 4, 2, 4) : new Thickness(8, 0, 8, 0);
+            FitToWidth(_stack, value);
+            Tick();
+        }
+    }
 
     public ClockButton()
     {
         _time.HorizontalAlignment = _date.HorizontalAlignment = HorizontalAlignment.Right;
-        var stack = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
-        stack.Children.Add(_time);
-        stack.Children.Add(_date);
-        Content = stack;
+        _stack.Children.Add(_time);
+        _stack.Children.Add(_date);
+        Content = _stack;
 
         _timer.Tick += (_, _) => Tick();
         Click += (_, _) => ShellHelper.ShowNotificationCenter();
@@ -76,14 +116,27 @@ public sealed class ClockButton : BarButton
         }
     }
 
+    internal static string CompactTime(string pattern) => ClockPatterns.AmPm().Replace(pattern, "").Trim();
+
+    internal static string CompactDate(string pattern) => ClockPatterns.Year().Replace(pattern, "").Trim();
+
     private void Tick()
     {
         DateTime now = DateTime.Now;
         DateTimeFormatInfo format = CultureInfo.CurrentCulture.DateTimeFormat;
         bool seconds = Settings.Instance.ShowSeconds;
 
-        _time.Text = now.ToString(seconds ? format.LongTimePattern : format.ShortTimePattern);
-        _date.Text = now.ToString(format.ShortDatePattern);
+        seconds &= !_vertical;
+        string time = seconds ? format.LongTimePattern : format.ShortTimePattern;
+        string date = format.ShortDatePattern;
+        if (_vertical)
+        {
+            time = CompactTime(time);
+            date = CompactDate(date);
+        }
+
+        _time.Text = now.ToString(time);
+        _date.Text = now.ToString(date);
         _date.Visibility = Settings.Instance.ShowDate ? Visibility.Visible : Visibility.Collapsed;
 
         long unit = (seconds ? TimeSpan.FromSeconds(1) : TimeSpan.FromMinutes(1)).Ticks;
@@ -95,10 +148,33 @@ public sealed class ClockButton : BarButton
     }
 }
 
+internal static partial class ClockPatterns
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*t+\s*")]
+    internal static partial System.Text.RegularExpressions.Regex AmPm();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[^dM]*y+[^dM]*")]
+    internal static partial System.Text.RegularExpressions.Regex Year();
+}
+
 public sealed class LanguageIndicator : BarButton
 {
     private readonly TextBlock _label = Text("BarTextStyle");
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
+
+    private bool _vertical;
+
+    public bool Vertical
+    {
+        set
+        {
+            if (_vertical != value)
+            {
+                _vertical = value;
+                FitToWidth(_label, value);
+            }
+        }
+    }
 
     public LanguageIndicator()
     {

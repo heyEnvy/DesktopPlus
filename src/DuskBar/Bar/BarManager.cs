@@ -32,15 +32,27 @@ internal sealed class BarManager : IDisposable
         OpenBars();
 
         _keys = new WinKeyHook(Application.Current.Dispatcher);
-        _keys.WinAlone += () => OpenStart(PrimaryBar);
+        _keys.WinAlone += () =>
+        {
+            if (Settings.Instance.WinKey == WinKeyAction.Search && PrimaryBar is Taskbar bar)
+            {
+                _search ??= new SearchWindow();
+                _search.Toggle(bar);
+            }
+            else
+            {
+                OpenStart(PrimaryBar);
+            }
+        };
         _keys.WinNumber += OnWinNumber;
+        Performance.Changed += ApplyPause;
         UpdateKeyHook();
 
         _explorerWatcher = new ExplorerRestartWatcher(OnExplorerRestarted);
         Settings.Instance.PropertyChanged += Settings_PropertyChanged;
     }
 
-    private Taskbar? PrimaryBar => _bars.FirstOrDefault(b => b.Screen.Primary) ?? _bars.FirstOrDefault();
+    private Taskbar? PrimaryBar => _bars.FirstOrDefault(b => b.Role == BarRole.Main && b.Screen.Primary) ?? _bars.FirstOrDefault(b => b.Role == BarRole.Main);
 
     public bool IsKnownMonitor(IntPtr hMonitor) => _screens.Any(s => s.HMonitor == hMonitor);
 
@@ -73,10 +85,17 @@ internal sealed class BarManager : IDisposable
     public void OnFullScreenChanged()
     {
         UpdateKeyHook();
-        bool game = _bars.Any(b => b.IsFullScreenActive);
+        Performance.SetFullScreen(_bars.Any(b => b.IsFullScreenActive));
+        ApplyPause();
+    }
+
+    private bool ShouldPause => _bars.Any(b => b.IsFullScreenActive) || Performance.Current == PerformanceMode.Extreme;
+
+    private void ApplyPause()
+    {
         foreach (Taskbar bar in _bars)
         {
-            bar.PauseGlassForGame(game);
+            bar.PauseGlassForGame(ShouldPause);
         }
     }
 
@@ -103,6 +122,10 @@ internal sealed class BarManager : IDisposable
         switch (e.PropertyName)
         {
             case nameof(Settings.ShowOnAllMonitors):
+            case nameof(Settings.SecondBar):
+            case nameof(Settings.DockTheme):
+            case nameof(Settings.DockReserve):
+            case nameof(Settings.DockAutoHide):
                 ReopenBars();
                 break;
             case nameof(Settings.Theme):
@@ -117,7 +140,7 @@ internal sealed class BarManager : IDisposable
             case nameof(Settings.AutoHide):
                 ReopenIfTransparencyChanged();
                 break;
-            case nameof(Settings.WinKeyOpensStart):
+            case nameof(Settings.WinKey):
             case nameof(Settings.WinNumberHotkeys):
             case nameof(Settings.StartAction):
                 UpdateKeyHook();
@@ -137,7 +160,7 @@ internal sealed class BarManager : IDisposable
     private void UpdateKeyHook()
     {
         Settings s = Settings.Instance;
-        _keys.HandleWinAlone = s.WinKeyOpensStart && s.StartAction == StartAction.Launcher;
+        _keys.HandleWinAlone = s.WinKey == WinKeyAction.Search || (s.WinKey == WinKeyAction.Start && s.StartAction == StartAction.Launcher);
         _keys.HandleWinNumbers = s.WinNumberHotkeys;
         bool fullScreen = _bars.Any(b => b.IsFullScreenActive);
         _keys.SetActive(!fullScreen && (_keys.HandleWinAlone || _keys.HandleWinNumbers));
@@ -155,6 +178,8 @@ internal sealed class BarManager : IDisposable
     private void OnExplorerRestarted()
     {
         Log.Info("Explorer restarted");
+        Widgets.WidgetManager.Reattach();
+        Wallpaper.LiveWallpaper.Reattach();
         try
         {
             ReopenBars();
@@ -181,9 +206,18 @@ internal sealed class BarManager : IDisposable
         IEnumerable<AppBarScreen> targets = Settings.Instance.ShowOnAllMonitors ? _screens : [AppBarScreen.FromPrimaryScreen()];
         foreach (AppBarScreen screen in targets)
         {
-            var bar = new Taskbar(this, _shell, screen);
+            Add(new Taskbar(this, _shell, screen));
+        }
+
+        if (Settings.Instance.SecondBar)
+        {
+            Add(new Taskbar(this, _shell, AppBarScreen.FromPrimaryScreen(), BarRole.Second));
+        }
+
+        void Add(Taskbar bar)
+        {
             bar.Show();
-            bar.PauseGlassForGame(_bars.Any(b => b.IsFullScreenActive));
+            bar.PauseGlassForGame(ShouldPause);
             _bars.Add(bar);
         }
     }

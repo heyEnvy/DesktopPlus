@@ -18,12 +18,41 @@
 
     <Window.Resources>
         <Style x:Key="Panel" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource PopupBackground}" />
+            <Setter Property="Background" Value="#F5070708" />
             <Setter Property="BorderBrush" Value="#1FFFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Effect">
                 <Setter.Value>
                     <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.55" Color="Black" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="GroupName" Value="SearchCategory" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chrome" CornerRadius="13" Height="26" Padding="14,0" Background="#F5070708" BorderBrush="#1FFFFFFF" BorderThickness="1">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#FF18181B" />
+                                <Setter Property="Foreground" Value="{DynamicResource Foreground}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#F2FFFFFF" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Foreground" Value="#FF070708" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -50,22 +79,21 @@
         <DataTemplate x:Key="ResultTemplate">
             <DockPanel>
                 <Grid Width="30" Height="30" Margin="0,0,14,0" DockPanel.Dock="Left">
-                    <Image Source="{Binding Item.LargeIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <Border x:Name="SettingChip" CornerRadius="8" Background="#1AFFFFFF" Visibility="Collapsed">
-                        <TextBlock Text="&#xE713;" Style="{DynamicResource GlyphStyle}" FontSize="15" />
+                    <Border x:Name="GlyphChip" CornerRadius="8" Background="#1AFFFFFF" Visibility="Collapsed">
+                        <TextBlock Text="{Binding Glyph}" Style="{DynamicResource GlyphStyle}" FontSize="15" />
                     </Border>
+                    <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
                 </Grid>
-                <TextBlock x:Name="Enter" Text="&#xE751;" DockPanel.Dock="Right" Style="{DynamicResource GlyphStyle}" FontSize="12"
+                <TextBlock x:Name="Enter" Text="&#xEA7C;" DockPanel.Dock="Right" Style="{DynamicResource GlyphStyle}" FontSize="12"
                            Foreground="{DynamicResource SubtleForeground}" Margin="12,0,6,0" Visibility="Hidden" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="Kind" Text="App" FontSize="11" Margin="0,1,0,0" Foreground="{DynamicResource SubtleForeground}" />
+                    <TextBlock Text="{Binding Detail}" FontSize="11" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SubtleForeground}" />
                 </StackPanel>
             </DockPanel>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsSetting}" Value="True">
-                    <Setter TargetName="SettingChip" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Kind" Property="Text" Value="Settings" />
+                <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                    <Setter TargetName="GlyphChip" Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter TargetName="Enter" Property="Visibility" Value="Visible" />
@@ -81,13 +109,13 @@
 
         <Border Style="{StaticResource Panel}" CornerRadius="22" Height="64" Padding="22,0,14,0">
             <DockPanel>
-                <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xE721;" FontSize="20" Margin="0,0,16,0" DockPanel.Dock="Left"
+                <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xEB1C;" FontSize="20" Margin="0,0,16,0" DockPanel.Dock="Left"
                            Foreground="{DynamicResource SubtleForeground}" />
                 <Border DockPanel.Dock="Right" CornerRadius="6" Background="#14FFFFFF" Padding="8,3" VerticalAlignment="Center">
                     <TextBlock Text="esc" FontSize="11" Foreground="{DynamicResource SubtleForeground}" />
                 </Border>
                 <Grid VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="Placeholder" Text="Search apps, settings and tools" FontSize="19" Margin="2,0,0,0"
+                    <TextBlock x:Name="Placeholder" Text="Search apps, files and settings    = calculate    / web" FontSize="19" Margin="2,0,0,0"
                                Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
                     <TextBox x:Name="Query" Background="Transparent" BorderThickness="0" FontSize="19"
                              Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}"
@@ -96,7 +124,17 @@
             </DockPanel>
         </Border>
 
+        <StackPanel x:Name="Categories" Orientation="Horizontal" Margin="4,10,0,0">
+            <RadioButton Content="All" Tag="All" IsChecked="True" Style="{StaticResource Chip}" Checked="Category_Checked" />
+            <RadioButton Content="Folders" Tag="Folders" Style="{StaticResource Chip}" Checked="Category_Checked" />
+            <RadioButton Content="Images" Tag="Images" Style="{StaticResource Chip}" Checked="Category_Checked" />
+            <RadioButton Content="Apps" Tag="Apps" Style="{StaticResource Chip}" Checked="Category_Checked" />
+            <RadioButton Content="Others" Tag="Others" Style="{StaticResource Chip}" Checked="Category_Checked" />
+        </StackPanel>
+
         <Border x:Name="ResultsPanel" Style="{StaticResource Panel}" CornerRadius="18" Margin="0,10,0,0" Padding="6" Visibility="Collapsed">
+            <DockPanel>
+                <TextBlock x:Name="Stats" DockPanel.Dock="Bottom" FontSize="11" Margin="12,6,12,4" Foreground="{DynamicResource SubtleForeground}" />
             <Grid>
                 <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" MaxHeight="432"
                          ItemTemplate="{StaticResource ResultTemplate}" ItemContainerStyle="{StaticResource ResultItem}"
@@ -104,6 +142,7 @@
                          PreviewMouseLeftButtonUp="Results_MouseLeftButtonUp" />
                 <TextBlock x:Name="NoResults" Text="No matches" Margin="12,14" FontSize="13" Foreground="{DynamicResource SubtleForeground}" Visibility="Collapsed" />
             </Grid>
+            </DockPanel>
         </Border>
     </StackPanel>
 </Window>

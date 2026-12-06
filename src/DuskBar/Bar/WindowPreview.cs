@@ -143,7 +143,7 @@ internal sealed class WindowPreview
         var title = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
         title.SetBinding(TextBlock.TextProperty, new Binding(nameof(ApplicationWindow.Title)) { Source = window, Mode = BindingMode.OneWay });
 
-        var close = new Button { Content = new TextBlock { Text = "", FontSize = 10 }, Padding = new Thickness(6), ToolTip = "Close window" };
+        var close = new Button { Content = new TextBlock { Text = "", FontSize = 10 }, Padding = new Thickness(6), ToolTip = "Close window" };
         close.SetResourceReference(FrameworkElement.StyleProperty, "PopupItemStyle");
         ((TextBlock)close.Content).SetResourceReference(FrameworkElement.StyleProperty, "GlyphStyle");
         close.Click += (_, e) =>

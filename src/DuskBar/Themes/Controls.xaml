@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Style x:Key="BarButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background" Value="{DynamicResource ButtonRestBackground}" />
         <Setter Property="Foreground" Value="{DynamicResource Foreground}" />
         <Setter Property="Margin" Value="{DynamicResource ButtonMargin}" />
         <Setter Property="MinWidth" Value="{DynamicResource ButtonWidth}" />
@@ -11,7 +11,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonCornerRadius}">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonCornerRadius}"
+                            BorderBrush="{DynamicResource ButtonBorderBrush}" BorderThickness="{DynamicResource ButtonBorderThickness}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -20,6 +21,85 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonPressedBackground}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="OrbStartButtonStyle" TargetType="Button">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Margin" Value="4,0,6,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Width="40" Height="40" VerticalAlignment="Center" Background="Transparent">
+                        <Ellipse x:Name="Glow" Opacity="0">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Offset="0.55" Color="{DynamicResource OrbGlow}" />
+                                    <GradientStop Offset="1" Color="Transparent" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Ellipse x:Name="Orb" Width="32" Height="32" Fill="{DynamicResource OrbFill}" Stroke="{DynamicResource OrbRim}" StrokeThickness="1.5" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Width="24" Height="13" VerticalAlignment="Top" Margin="0,6,0,0" IsHitTestVisible="False">
+                            <Ellipse.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="#B0FFFFFF" />
+                                    <GradientStop Offset="1" Color="#08FFFFFF" />
+                                </LinearGradientBrush>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Glow" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Orb" Property="Opacity" Value="0.8" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="XpStartButtonStyle" TargetType="Button">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Chrome" CornerRadius="0,14,14,0" Padding="10,0,18,0" BorderBrush="#FF1E5E1E" BorderThickness="0,1,1,1">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0" Color="#FF5EBE5E" />
+                                <GradientStop Offset="0.15" Color="#FF3E9E3E" />
+                                <GradientStop Offset="0.85" Color="#FF338A33" />
+                                <GradientStop Offset="1" Color="#FF266B26" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ContentPresenter VerticalAlignment="Center" />
+                            <TextBlock Text="start" Margin="6,0,0,2" FontSize="18" FontStyle="Italic" FontWeight="Bold" Foreground="White"
+                                       FontFamily="Franklin Gothic Medium, Trebuchet MS, Segoe UI" VerticalAlignment="Center">
+                                <TextBlock.Effect>
+                                    <DropShadowEffect ShadowDepth="1.5" BlurRadius="2" Opacity="0.6" />
+                                </TextBlock.Effect>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Chrome" Property="Opacity" Value="0.75" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -103,13 +183,13 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="Check" Text="&#xE73E;" Style="{StaticResource GlyphStyle}" FontSize="12" Visibility="Collapsed" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="Check" Text="&#xEA5E;" Style="{StaticResource GlyphStyle}" FontSize="12" Visibility="Collapsed" HorizontalAlignment="Left" />
                             <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16" HorizontalAlignment="Left" />
                             <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
-                            <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xE76C;" Style="{StaticResource GlyphStyle}" FontSize="10" Visibility="Collapsed" Margin="12,0,0,0" />
+                            <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xEA61;" Style="{StaticResource GlyphStyle}" FontSize="10" Visibility="Collapsed" Margin="12,0,0,0" />
                             <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" Focusable="False">
                                 <Border Style="{StaticResource PopupPanelStyle}" Padding="4" MinWidth="180">
-                                    <StackPanel IsItemsHost="True" />
+                                    <ItemsPresenter />
                                 </Border>
                             </Popup>
                         </Grid>
@@ -268,7 +348,7 @@
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border x:Name="Chrome" CornerRadius="6" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1">
-                                        <TextBlock Text="&#xE70D;" FontFamily="{DynamicResource GlyphFont}" FontSize="10" Foreground="{DynamicResource SubtleForeground}"
+                                        <TextBlock Text="&#xEA5F;" FontFamily="{DynamicResource GlyphFont}" FontSize="10" Foreground="{DynamicResource SubtleForeground}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -285,7 +365,7 @@
                                PopupAnimation="Fade" VerticalOffset="4">
                             <Border Style="{StaticResource PopupPanelStyle}" Padding="4" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <StackPanel IsItemsHost="True" />
+                                    <ItemsPresenter />
                                 </ScrollViewer>
                             </Border>
                         </Popup>

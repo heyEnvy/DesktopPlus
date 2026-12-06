@@ -7,6 +7,14 @@
     <Thickness x:Key="BarBorderThickness">0,1,0,0</Thickness>
     <CornerRadius x:Key="BarCornerRadius">0</CornerRadius>
     <Thickness x:Key="BarPadding">4,0,4,0</Thickness>
+    <Thickness x:Key="BarMargin">0</Thickness>
+    <SolidColorBrush x:Key="ButtonRestBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+    <Thickness x:Key="ButtonBorderThickness">0</Thickness>
+    <sys:String x:Key="StartStyle">Normal</sys:String>
+    <Color x:Key="OrbGlow">#8060C0FF</Color>
+    <SolidColorBrush x:Key="OrbFill" Color="#FF1E5FA8" />
+    <SolidColorBrush x:Key="OrbRim" Color="#FF0A2F57" />
 
     <sys:Double x:Key="BarSizeSmall">40</sys:Double>
     <sys:Double x:Key="BarSizeDefault">48</sys:Double>
@@ -15,9 +23,12 @@
     <sys:Boolean x:Key="AllowsTransparency">False</sys:Boolean>
 
     <FontFamily x:Key="BarFont">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="GlyphFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <FontFamily x:Key="GlyphFont">pack://application:,,,/DuskBar;component/Assets/#tabler-icons</FontFamily>
     <sys:Double x:Key="BarFontSize">12</sys:Double>
     <sys:Double x:Key="GlyphSize">16</sys:Double>
+    <sys:Double x:Key="ShellIconSize">18</sys:Double>
+    <sys:Double x:Key="SparkleSize">16</sys:Double>
+    <sys:Double x:Key="SearchPillHeight">30</sys:Double>
     <SolidColorBrush x:Key="Foreground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SubtleForeground" Color="#B3FFFFFF" />
 
