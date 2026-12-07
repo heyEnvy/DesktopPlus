@@ -1,0 +1,242 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace DesktopPlus.Glass;
+
+internal sealed class ScreenBackdrop : IDisposable
+{
+    private static readonly TimeSpan Busy = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
+
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = Busy };
+    private static IntPtr _desktopDc;
+    private static IntPtr _desktopDib;
+    private static Rect32 _desktopRect;
+    private static long _desktopRendered;
+
+    private int _unchanged;
+    private Int32Rect _area;
+    private Point _offset;
+    private IntPtr _memDc;
+    private IntPtr _dib;
+    private IntPtr _bits;
+    private byte[] _frame = [];
+    private byte[] _last = [];
+
+    public ScreenBackdrop(Func<bool> shouldCapture)
+    {
+        ShouldCapture = shouldCapture;
+        _timer.Tick += (_, _) => Capture();
+    }
+
+    public Func<bool> ShouldCapture { get; }
+
+    public Int32Rect Area => _area;
+
+    public WriteableBitmap? Bitmap { get; private set; }
+
+    public event Action? Changed;
+
+    public bool Running
+    {
+        get => _timer.IsEnabled;
+        set
+        {
+            if (value == _timer.IsEnabled)
+            {
+                return;
+            }
+
+            if (value)
+            {
+                _timer.Start();
+                Capture();
+            }
+            else
+            {
+                _timer.Stop();
+            }
+        }
+    }
+
+    public void SetArea(Int32Rect area, Point sourceOffset = default)
+    {
+        _offset = sourceOffset;
+        if (area.Equals(_area) || area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        FreeDib();
+        _area = area;
+        var info = new BITMAPINFOHEADER
+        {
+            biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+            biWidth = area.Width,
+            biHeight = -area.Height,
+            biPlanes = 1,
+            biBitCount = 32,
+        };
+        _memDc = CreateCompatibleDC(IntPtr.Zero);
+        _dib = CreateDIBSection(_memDc, ref info, 0, out _bits, IntPtr.Zero, 0);
+        SelectObject(_memDc, _dib);
+        _frame = new byte[area.Width * area.Height * 4];
+        _last = new byte[_frame.Length];
+        Bitmap = new WriteableBitmap(area.Width, area.Height, 96, 96, PixelFormats.Bgr32, null);
+        Changed?.Invoke();
+        if (Running)
+        {
+            Capture();
+        }
+    }
+
+    private void Capture()
+    {
+        if (Bitmap == null || _bits == IntPtr.Zero || !ShouldCapture())
+        {
+            return;
+        }
+
+        if (!RenderDesktop() ||
+            !BitBlt(_memDc, 0, 0, _area.Width, _area.Height, _desktopDc,
+                _area.X + (int)_offset.X - _desktopRect.Left, _area.Y + (int)_offset.Y - _desktopRect.Top, SRCCOPY))
+        {
+            return;
+        }
+
+        Marshal.Copy(_bits, _frame, 0, _frame.Length);
+        if (_frame.AsSpan().SequenceEqual(_last))
+        {
+            if (++_unchanged == 8)
+            {
+                _timer.Interval = Still;
+            }
+
+            return;
+        }
+
+        _unchanged = 0;
+        _timer.Interval = Busy;
+
+        (_frame, _last) = (_last, _frame);
+        Bitmap.WritePixels(new Int32Rect(0, 0, _area.Width, _area.Height), _last, _area.Width * 4, 0);
+    }
+
+    // The desktop window holds wallpaper, live wallpaper and icons but not our windows, so they stay visible to screenshots.
+    // Rendered whole and shared: PrintWindow with a viewport offset draws the wrong, zoomed region.
+    private static bool RenderDesktop()
+    {
+        long now = Environment.TickCount64;
+        var settings = Config.Settings.Instance;
+        int maxAge = settings.LiveWallpaper.Length > 0 || settings.LiveWallpaperScreens.Count > 0 ? 40 : 1000;
+        if (_desktopDc != IntPtr.Zero && now - _desktopRendered < maxAge)
+        {
+            return true;
+        }
+
+        IntPtr desktop = FindWindow("Progman", null);
+        if (desktop == IntPtr.Zero || !GetWindowRect(desktop, out Rect32 rect))
+        {
+            return false;
+        }
+
+        int width = rect.Right - rect.Left, height = rect.Bottom - rect.Top;
+        if (width <= 0 || height <= 0)
+        {
+            return false;
+        }
+
+        if (_desktopDc == IntPtr.Zero || width != _desktopRect.Right - _desktopRect.Left || height != _desktopRect.Bottom - _desktopRect.Top)
+        {
+            if (_desktopDib != IntPtr.Zero)
+            {
+                DeleteObject(_desktopDib);
+            }
+
+            if (_desktopDc == IntPtr.Zero)
+            {
+                _desktopDc = CreateCompatibleDC(IntPtr.Zero);
+            }
+
+            var info = new BITMAPINFOHEADER
+            {
+                biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+                biWidth = width,
+                biHeight = -height,
+                biPlanes = 1,
+                biBitCount = 32,
+            };
+            _desktopDib = CreateDIBSection(_desktopDc, ref info, 0, out _, IntPtr.Zero, 0);
+            SelectObject(_desktopDc, _desktopDib);
+        }
+
+        _desktopRect = rect;
+        if (!PrintWindow(desktop, _desktopDc, PW_RENDERFULLCONTENT))
+        {
+            return false;
+        }
+
+        _desktopRendered = now;
+        return true;
+    }
+
+    private void FreeDib()
+    {
+        if (_dib != IntPtr.Zero)
+        {
+            DeleteObject(_dib);
+            _dib = IntPtr.Zero;
+            _bits = IntPtr.Zero;
+        }
+
+        if (_memDc != IntPtr.Zero)
+        {
+            DeleteDC(_memDc);
+            _memDc = IntPtr.Zero;
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        FreeDib();
+    }
+
+    private const uint SRCCOPY = 0x00CC0020;
+    private const uint PW_RENDERFULLCONTENT = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect32
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFOHEADER
+    {
+        public int biSize;
+        public int biWidth;
+        public int biHeight;
+        public short biPlanes;
+        public short biBitCount;
+        public int biCompression;
+        public int biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public int biClrUsed;
+        public int biClrImportant;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string? name);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect32 rect);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
+}

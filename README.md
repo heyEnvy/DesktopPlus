@@ -1,6 +1,8 @@
-# DuskBar
+# Desktop+
 
-A replacement for the Windows 11 taskbar. It ships with many looks (Black, Liquid Glass, MacDock and more), and you can add your own.
+A better desktop for Windows 11: a new taskbar, a dock, desktop widgets, live wallpaper and app rules. It ships with many looks (Black, Liquid Glass, MacDock and more), and you can add your own.
+
+Desktop+ was called DuskBar before. Your settings, themes and icons move over the first time Desktop+ starts.
 
 ## What it does
 
@@ -14,7 +16,7 @@ A replacement for the Windows 11 taskbar. It ships with many looks (Black, Liqui
 - The system tray with an overflow menu. Wi-Fi, volume and battery open Windows Quick Settings. Scroll on the volume icon to change the volume.
 - Clock and date (seconds optional), the input language, and a Show desktop strip.
 - Its own Start: pinned apps, every installed app, power options, and search as you type that also finds settings pages and system tools ("display settings", "bluetooth", "uninstall", "environment variables"). You can switch back to the Windows Start menu.
-- A search bar: the Search button opens a floating search dock for apps, files (from the Windows Search index) and settings pages. Start with `=` to calculate (Enter copies the answer) or `/` to search the web. Arrows pick, Enter opens, Ctrl+Enter shows the file, Esc closes. The Win key opens it too (Settings can set the Win key to DuskBar Start or Windows Start instead). Settings can switch the Search button back to Windows search.
+- A search bar: the Search button opens a floating search dock for apps, files (from the Windows Search index) and settings pages. Start with `=` to calculate (Enter copies the answer) or `/` to search the web. Arrows pick, Enter opens, Ctrl+Enter shows the file, Esc closes. The Win key opens it too (Settings can set the Win key to Desktop+ Start or Windows Start instead). Settings can switch the Search button back to Windows search.
 - Pick the Start icon (Windows, Windows blue, moon, dots, orb) and the Search button (magnifier, sparkle, or a Windows 11-style search box).
 - Task View, Widgets and Copilot buttons open the real Windows panels.
 - When a game or video goes fullscreen, the bar gets out of the way. It draws nothing and its keyboard hook is removed, so it can't add input lag.
@@ -23,8 +25,12 @@ A replacement for the Windows 11 taskbar. It ships with many looks (Black, Liqui
 - Move the app icons left or right with an offset, and have them slide (or bounce) to their new place when apps open or close.
 
 - Media controls: what's playing (Spotify, browsers, most players) with play, pause and skip, in the bar and as a desktop widget.
+- Scroll over the tray to change the volume, or over the clock to change screen brightness (laptop screens and DDC/CI monitors).
+- App rules: hide the taskbar, or switch to another theme, while a chosen app is in front.
+- Theme editor: change colors, corners, material and glass with a live preview, and save the result as your own theme.
+- Back up and restore all settings, your own themes and custom icons in one file.
 - Live wallpaper: a looping video behind your desktop icons. Each display can show the main video, its own video or none. It plays muted, decodes each file once even when several displays show it, and pauses while a window is maximized, while the PC is locked and in Extreme performance mode.
-- Desktop widgets: a clock, a CPU and memory monitor, and media. They sit on the desktop under your windows, stay through Win+D, can be dragged anywhere and resized, and can use any taskbar theme (glass included) or a widget-only look, any installed font and several shapes. Auto contrast switches their text to black or white when the wallpaper behind would make it hard to read.
+- Desktop widgets: a clock, a CPU and memory monitor, media, weather (Open-Meteo), a calendar, notes, network speed, battery and a focus timer. They sit on the desktop under your windows, stay through Win+D, can be dragged anywhere and resized, and can use any taskbar theme (glass included) or a widget-only look, any installed font and several shapes. Auto contrast switches their text to black or white when the wallpaper behind would make it hard to read.
 - Accent color from your wallpaper (it follows wallpaper changes), from Windows, or from the theme.
 - Performance mode, with separate choices plugged in, on battery and with energy saver: Minimal stops animations, Extreme also pauses glass and widget updates. Fullscreen games always get Extreme.
 - Searchable settings.
@@ -33,13 +39,13 @@ A replacement for the Windows 11 taskbar. It ships with many looks (Black, Liqui
 - Window tabs: one tab per window of the app you are using.
 - Icons from Tabler Icons.
 
-Every item above can be turned off in Settings. Right-click the bar and choose **DuskBar settings**.
+Every item above can be turned off in Settings. Right-click the bar and choose **Desktop+ settings**.
 
 ## Your Windows taskbar is safe
 
-DuskBar hides the Windows taskbar while it runs and puts it back when it exits. It also does this if it crashes or gets killed in Task Manager: a small watchdog copy of DuskBar waits in the background to restore it. To quit, right-click the bar and choose **Exit DuskBar**.
+Desktop+ hides the Windows taskbar while it runs and puts it back when it exits. It also does this if it crashes or gets killed in Task Manager: a small watchdog copy of Desktop+ waits in the background to restore it. To quit, right-click the bar and choose **Exit Desktop+**.
 
-"Start DuskBar when I sign in" uses a Task Scheduler sign-in task, so DuskBar starts right away instead of waiting behind the other startup apps. When you sign out with it on, the Windows taskbar is left auto-hidden so it doesn't show before DuskBar at the next sign-in. If you delete DuskBar without exiting it first, turn auto-hide off in Windows Settings → Personalization → Taskbar.
+"Start Desktop+ when I sign in" uses a Task Scheduler sign-in task, so Desktop+ starts right away instead of waiting behind the other startup apps. When you sign out with it on, the Windows taskbar is left auto-hidden so it doesn't show before Desktop+ at the next sign-in. If you delete Desktop+ without exiting it first, turn auto-hide off in Windows Settings → Personalization → Taskbar.
 
 ## Themes
 
@@ -47,7 +53,7 @@ Pick one under Settings → Appearance:
 
 - **Black**: a plain black bar.
 - **Liquid Glass**: Apple-style frosted glass ported from [Lenso UI](https://github.com/LioRael/lenso-ui): a floating capsule with a Snell's-law refracting bevel, a slight color split, Apple's dark material tone (bright backgrounds are toned down so white icons stay readable), soft shading and a lit rim.
-- **Clear**, **Blur** and **Acrylic**: the bar shows your wallpaper as is, blurred, or blurred with a dark tint. Windows doesn't paint the wallpaper under a bar that reserves screen space, so DuskBar draws that strip of it itself. These look the same in screenshots and cost nothing while the bar is idle.
+- **Clear**, **Blur** and **Acrylic**: the bar shows your wallpaper as is, blurred, or blurred with a dark tint. Windows doesn't paint the wallpaper under a bar that reserves screen space, so Desktop+ draws that strip of it itself. These look the same in screenshots and cost nothing while the bar is idle.
 - **Bubbles**: every button sits in its own dark bubble over your wallpaper.
 - **Floating**: a rounded bar inset from the screen edges, with wallpaper around it.
 - **Windows XP**, **Windows Vista** and **Windows 7**: redrawn looks of the classic bars, with the green start button or the glass orb. No Microsoft artwork is included.
@@ -56,7 +62,7 @@ Pick one under Settings → Appearance:
 
 The glass themes copy the screen behind the bar several times a second, which costs about 1% of one CPU core. They also hide the bar from screenshots and screen sharing (Discord, OBS), because otherwise the glass would refract itself. Black has neither cost.
 
-To make your own theme, copy any file from `src/DuskBar/Themes/` into `%AppData%\DuskBar\Themes\`, rename it, and change colors, sizes, corner radii or the glass settings. Keys you delete fall back to Black.
+To make your own theme, copy any file from `src/DesktopPlus/Themes/` into `%AppData%\DesktopPlus\Themes\`, rename it, and change colors, sizes, corner radii or the glass settings. Keys you delete fall back to Black.
 
 ## Build
 
@@ -65,10 +71,10 @@ You need the .NET 10 SDK.
 ```
 dotnet build
 dotnet test
-dotnet publish src/DuskBar -c Release -o publish
+dotnet publish src/DesktopPlus -c Release -o publish
 ```
 
-Settings live in `%AppData%\DuskBar\settings.json`, and the log is `duskbar.log` in the same folder. Set `DUSKBAR_DEBUG=1` before launching to also get ManagedShell's own trace. With `DUSKBAR_GLASS_DEBUG=1`, glass refracts the screen just past the bar instead of under it and stays visible in screenshots, which makes it possible to check the look.
+Settings live in `%AppData%\DesktopPlus\settings.json`, and the log is `desktopplus.log` in the same folder. Set `DESKTOPPLUS_DEBUG=1` before launching to also get ManagedShell's own trace. With `DESKTOPPLUS_GLASS_DEBUG=1`, glass refracts the screen just past the bar instead of under it and stays visible in screenshots, which makes it possible to check the look.
 
 ## Not done yet
 
@@ -78,4 +84,4 @@ Settings live in `%AppData%\DuskBar\settings.json`, and the log is `duskbar.log`
 
 ## Credits
 
-DuskBar is built on [ManagedShell](https://github.com/cairoshell/ManagedShell) and adapts parts of [RetroBar](https://github.com/dremin/RetroBar). Both are Apache-2.0. See [NOTICE](NOTICE). The bar styles, color, icon offset and slide animation follow the feature list of [BetterTaskBar](https://github.com/Duui3111/BetterTaskBar) (MIT). Media controls, widgets, the wallpaper accent, performance mode and the Bubbles and Floating themes follow features of [Seelen UI](https://github.com/eythaann/Seelen-UI). All of these are written fresh for DuskBar; no code is copied. Icons are from [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT).
+Desktop+ is built on [ManagedShell](https://github.com/cairoshell/ManagedShell) and adapts parts of [RetroBar](https://github.com/dremin/RetroBar). Both are Apache-2.0. See [NOTICE](NOTICE). The bar styles, color, icon offset and slide animation follow the feature list of [BetterTaskBar](https://github.com/Duui3111/BetterTaskBar) (MIT). Media controls, widgets, the wallpaper accent, performance mode and the Bubbles and Floating themes follow features of [Seelen UI](https://github.com/eythaann/Seelen-UI). All of these are written fresh for Desktop+; no code is copied. Icons are from [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT).

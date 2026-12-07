@@ -1,11 +1,11 @@
-DuskBar uses and adapts code from these projects, both under the Apache License 2.0
+Desktop+ uses and adapts code from these projects, both under the Apache License 2.0
 (full text in licenses/Apache-2.0.txt):
 
 ManagedShell - https://github.com/cairoshell/ManagedShell
   Used as a NuGet package: tray, tasks, AppBar and shell interop.
 
 RetroBar - https://github.com/dremin/RetroBar
-  Adapted in DuskBar, changed to fit its own structure:
+  Adapted in Desktop+, changed to fit its own structure:
   - Bar/TrayArea.cs: forwarding mouse input to tray icons, the tray host rectangle, scrolling on the volume icon
   - Bar/BarManager.cs: reopening bars on display changes and Explorer restarts, the WinForms screen-cache reset
   - Bar/WindowPreview.cs: the approach of registering DWM thumbnails into a popup
@@ -14,6 +14,11 @@ RetroBar - https://github.com/dremin/RetroBar
 Tabler Icons - https://github.com/tabler/tabler-icons
   MIT License (full text in licenses/tabler-icons.txt). A subset of the icon font
   ships as Assets/tabler-icons.ttf.
+
+Inter - https://github.com/rsms/inter
+  SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors
+  (full text in licenses/inter.txt). Regular, SemiBold and Bold ship in
+  Assets/Fonts and are used by the settings window.
 
 Lenso UI - https://github.com/LioRael/lenso-ui
   MIT License, Copyright (c) 2026 Lenso contributors; glass shader equations
