@@ -25,6 +25,7 @@ internal sealed class GlassPanel : FrameworkElement
 
     private readonly LiquidGlassEffect? _effect = LiquidGlassEffect.TryCreate();
     private readonly ImageBrush _brush = new() { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
+    private readonly VisualBrush _video = new() { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
     private ScreenBackdrop? _backdrop;
 
     public GlassPanel()
@@ -163,15 +164,21 @@ internal sealed class GlassPanel : FrameworkElement
 
     private void Refresh()
     {
-        if (_effect == null || _backdrop?.Bitmap is not { } bitmap || !IsVisible || PresentationSource.FromVisual(this) == null ||
+        if (_effect == null || _backdrop == null || !IsVisible || PresentationSource.FromVisual(this) == null ||
             ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var video = _backdrop.Video;
+        if (video == null && _backdrop.Bitmap == null)
         {
             return;
         }
 
         Point topLeft = PointToScreen(new Point(0, 0));
         Point bottomRight = PointToScreen(new Point(ActualWidth, ActualHeight));
-        Int32Rect area = _backdrop.Area;
+        Int32Rect area = video is { } v ? new Int32Rect(v.Bounds.X, v.Bounds.Y, v.Bounds.Width, v.Bounds.Height) : _backdrop.Area;
         var element = new Rect(topLeft, bottomRight);
         var view = Rect.Intersect(element, new Rect(area.X, area.Y, area.Width, area.Height));
         if (view.IsEmpty || view.Width < 1 || view.Height < 1)
@@ -179,8 +186,36 @@ internal sealed class GlassPanel : FrameworkElement
             return;
         }
 
-        _brush.ImageSource = bitmap;
-        _brush.Viewbox = new Rect(view.X - area.X, view.Y - area.Y, view.Width, view.Height);
+        var source = new Rect(view.X - area.X, view.Y - area.Y, view.Width, view.Height);
+        Brush backdrop;
+        if (video is { Root: FrameworkElement root })
+        {
+            // The video's own layout units (DIPs of its host window), not screen pixels.
+            double scale = root.ActualWidth / area.Width;
+            var viewbox = new Rect(source.X * scale, source.Y * scale, source.Width * scale, source.Height * scale);
+            if (_video.Visual != root)
+            {
+                _video.Visual = root;
+            }
+
+            if (_video.Viewbox != viewbox)
+            {
+                _video.Viewbox = viewbox;
+            }
+
+            backdrop = _video;
+        }
+        else
+        {
+            _brush.ImageSource = _backdrop.Bitmap;
+            _brush.Viewbox = source;
+            backdrop = _brush;
+        }
+
+        if (!ReferenceEquals(_effect.Backdrop, backdrop))
+        {
+            _effect.Backdrop = backdrop;
+        }
 
         Set(LiquidGlassEffect.MapProperty, new Point4D(
             (element.X - view.X) / view.Width, (element.Y - view.Y) / view.Height,

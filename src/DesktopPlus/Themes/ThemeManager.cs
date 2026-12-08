@@ -13,6 +13,7 @@ internal static class ThemeManager
     {
         [BuiltIn] = Pack("Black"),
         ["Liquid Glass"] = Pack("LiquidGlass"),
+        ["Prism Glass"] = Pack("PrismGlass"),
         ["MacDock"] = Pack("Dock"),
         ["Blur"] = Pack("Blur"),
         ["Acrylic"] = Pack("Acrylic"),

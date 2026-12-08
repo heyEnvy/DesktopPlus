@@ -16,7 +16,8 @@ internal static partial class WallpaperEngine
         var videos = new List<EngineVideo>();
         try
         {
-            foreach (string library in SteamLibraries())
+            // Steam's own path ("c:/program files…") and libraryfolders.vdf ("C:\\Program Files…") name the same library, so compare normalised.
+            foreach (string library in SteamLibraries().Select(p => System.IO.Path.GetFullPath(p).TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 string workshop = System.IO.Path.Combine(library, "steamapps", "workshop", "content", AppId);
                 if (!Directory.Exists(workshop))

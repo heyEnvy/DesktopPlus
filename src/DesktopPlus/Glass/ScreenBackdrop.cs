@@ -8,14 +8,22 @@ namespace DesktopPlus.Glass;
 
 internal sealed class ScreenBackdrop : IDisposable
 {
-    private static readonly TimeSpan Busy = TimeSpan.FromMilliseconds(50);
-    private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
+    // A live wallpaper changes every frame, so poll at ~60 Hz and let the shared desktop render (~22 ms) cap the rate near 30 fps.
+    private static bool Live => Config.Settings.Instance.LiveWallpaper.Length > 0 || Config.Settings.Instance.LiveWallpaperScreens.Count > 0;
 
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = Busy };
+    private static TimeSpan Busy => TimeSpan.FromMilliseconds(Live ? 16 : 50);
+    private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
+    private const int MoveHold = 300;
+
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = Busy };
+    private (Visual Root, System.Drawing.Rectangle Bounds)? _video;
+    private bool _wanted;
     private static IntPtr _desktopDc;
     private static IntPtr _desktopDib;
     private static Rect32 _desktopRect;
     private static long _desktopRendered;
+    private static long _lastMove;
+    private static int _capturing;
 
     private int _unchanged;
     private Int32Rect _area;
@@ -30,7 +38,14 @@ internal sealed class ScreenBackdrop : IDisposable
     {
         ShouldCapture = shouldCapture;
         _timer.Tick += (_, _) => Capture();
+        Wallpaper.LiveWallpaper.SurfacesChanged += OnSurfacesChanged;
     }
+
+    /// <summary>
+    /// The live wallpaper video under this backdrop, with its monitor's bounds, or null when the area sits on a still wallpaper.
+    /// A video is drawn straight into the glass, so nothing is screenshotted: no timer, no buffers, full frame rate.
+    /// </summary>
+    public (Visual Root, System.Drawing.Rectangle Bounds)? Video => _video;
 
     public Func<bool> ShouldCapture { get; }
 
@@ -42,22 +57,19 @@ internal sealed class ScreenBackdrop : IDisposable
 
     public bool Running
     {
-        get => _timer.IsEnabled;
+        get => _wanted;
         set
         {
-            if (value == _timer.IsEnabled)
+            if (value == _wanted)
             {
                 return;
             }
 
-            if (value)
+            _wanted = value;
+            UpdateTimer();
+            if (value && _timer.IsEnabled)
             {
-                _timer.Start();
                 Capture();
-            }
-            else
-            {
-                _timer.Stop();
             }
         }
     }
@@ -70,27 +82,77 @@ internal sealed class ScreenBackdrop : IDisposable
             return;
         }
 
-        FreeDib();
+        // Dragging a window only moves the area: keep the buffers and just point the capture at the new spot.
+        bool moved = Bitmap != null && area.Width == _area.Width && area.Height == _area.Height;
+        if (moved)
+        {
+            _lastMove = Environment.TickCount64;
+        }
+
         _area = area;
+        Resolve(moved);
+    }
+
+    private void OnSurfacesChanged()
+    {
+        if (_area.Width > 0)
+        {
+            Resolve(true);
+        }
+    }
+
+    private void Resolve(bool keepBuffers)
+    {
+        _video = Wallpaper.LiveWallpaper.SurfaceAt(new System.Drawing.Point(_area.X + _area.Width / 2, _area.Y + _area.Height / 2));
+        if (_video != null)
+        {
+            FreeDib();
+            Bitmap = null;
+        }
+        else if (Bitmap == null || !keepBuffers)
+        {
+            Allocate();
+        }
+
+        Changed?.Invoke();
+        UpdateTimer();
+        if (_timer.IsEnabled)
+        {
+            Capture();
+        }
+    }
+
+    private void UpdateTimer()
+    {
+        bool capture = _wanted && _video == null;
+        if (capture && !_timer.IsEnabled)
+        {
+            _timer.Start();
+        }
+        else if (!capture && _timer.IsEnabled)
+        {
+            _timer.Stop();
+        }
+    }
+
+    private void Allocate()
+    {
+        FreeDib();
         var info = new BITMAPINFOHEADER
         {
             biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
-            biWidth = area.Width,
-            biHeight = -area.Height,
+            biWidth = _area.Width,
+            biHeight = -_area.Height,
             biPlanes = 1,
             biBitCount = 32,
         };
         _memDc = CreateCompatibleDC(IntPtr.Zero);
         _dib = CreateDIBSection(_memDc, ref info, 0, out _bits, IntPtr.Zero, 0);
         SelectObject(_memDc, _dib);
-        _frame = new byte[area.Width * area.Height * 4];
+        _capturing++;
+        _frame = new byte[_area.Width * _area.Height * 4];
         _last = new byte[_frame.Length];
-        Bitmap = new WriteableBitmap(area.Width, area.Height, 96, 96, PixelFormats.Bgr32, null);
-        Changed?.Invoke();
-        if (Running)
-        {
-            Capture();
-        }
+        Bitmap = new WriteableBitmap(_area.Width, _area.Height, 96, 96, PixelFormats.Bgr32, null);
     }
 
     private void Capture()
@@ -100,7 +162,7 @@ internal sealed class ScreenBackdrop : IDisposable
             return;
         }
 
-        if (!RenderDesktop() ||
+        if (!RenderDesktop(Environment.TickCount64 - _lastMove < MoveHold) ||
             !BitBlt(_memDc, 0, 0, _area.Width, _area.Height, _desktopDc,
                 _area.X + (int)_offset.X - _desktopRect.Left, _area.Y + (int)_offset.Y - _desktopRect.Top, SRCCOPY))
         {
@@ -127,11 +189,16 @@ internal sealed class ScreenBackdrop : IDisposable
 
     // The desktop window holds wallpaper, live wallpaper and icons but not our windows, so they stay visible to screenshots.
     // Rendered whole and shared: PrintWindow with a viewport offset draws the wrong, zoomed region.
-    private static bool RenderDesktop()
+    // While a window is being dragged, reuse the last desktop frame: re-rendering the whole desktop (PrintWindow, slow with a live wallpaper) on every step makes the drag choppy.
+    private static bool RenderDesktop(bool reuse)
     {
+        if (reuse && _desktopDc != IntPtr.Zero)
+        {
+            return true;
+        }
+
         long now = Environment.TickCount64;
-        var settings = Config.Settings.Instance;
-        int maxAge = settings.LiveWallpaper.Length > 0 || settings.LiveWallpaperScreens.Count > 0 ? 40 : 1000;
+        int maxAge = Live ? 20 : 1000;
         if (_desktopDc != IntPtr.Zero && now - _desktopRendered < maxAge)
         {
             return true;
@@ -185,11 +252,20 @@ internal sealed class ScreenBackdrop : IDisposable
 
     private void FreeDib()
     {
+        _frame = [];
+        _last = [];
         if (_dib != IntPtr.Zero)
         {
             DeleteObject(_dib);
             _dib = IntPtr.Zero;
             _bits = IntPtr.Zero;
+            if (--_capturing == 0)
+            {
+                // Nobody screenshots the desktop any more (all glass sits on live video): give its 16 MB back.
+                DeleteDC(_desktopDc);
+                DeleteObject(_desktopDib);
+                _desktopDib = _desktopDc = IntPtr.Zero;
+            }
         }
 
         if (_memDc != IntPtr.Zero)
@@ -201,6 +277,7 @@ internal sealed class ScreenBackdrop : IDisposable
 
     public void Dispose()
     {
+        Wallpaper.LiveWallpaper.SurfacesChanged -= OnSurfacesChanged;
         _timer.Stop();
         FreeDib();
     }

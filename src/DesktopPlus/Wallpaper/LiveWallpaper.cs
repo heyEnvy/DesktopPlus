@@ -18,7 +18,7 @@ internal static class LiveWallpaper
     public const string Filter = "Videos (*.mp4;*.mov;*.wmv;*.m4v)|*.mp4;*.mov;*.wmv;*.m4v";
 
     private static readonly DispatcherTimer CoverCheck = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-    private static readonly List<(System.Windows.Forms.NativeWindow Layer, HwndSource Host)> Surfaces = [];
+    private static readonly List<(System.Windows.Forms.NativeWindow Layer, HwndSource Host, System.Drawing.Rectangle Bounds)> Surfaces = [];
     private static readonly List<Video> Videos = [];
     private static bool _locked;
 
@@ -42,7 +42,8 @@ internal static class LiveWallpaper
                 Reload();
             }
             else if (e.PropertyName is nameof(Settings.LiveWallpaperSpeed) or nameof(Settings.LiveWallpaperVolume)
-                or nameof(Settings.LiveWallpaperSaturation) or nameof(Settings.LiveWallpaperVibrance))
+                or nameof(Settings.LiveWallpaperSaturation) or nameof(Settings.LiveWallpaperVibrance)
+                or nameof(Settings.LiveWallpaperBrightness) or nameof(Settings.LiveWallpaperContrast))
             {
                 Videos.ForEach(v => Tune(v.Element));
             }
@@ -67,7 +68,30 @@ internal static class LiveWallpaper
     public static string VideoFor(string device, bool primary, string main, IReadOnlyDictionary<string, string> screens) =>
         !primary && screens.TryGetValue(device, out string? own) ? own : main;
 
+    /// <summary>Raised after the video surfaces were rebuilt or removed; <see cref="SurfaceAt"/> answers differently now.</summary>
+    public static event Action? SurfacesChanged;
+
+    /// <summary>The picture a live wallpaper currently draws on the monitor holding <paramref name="point"/> (screen pixels), with that monitor's bounds. Null when that monitor shows a still wallpaper.</summary>
+    public static (Visual Root, System.Drawing.Rectangle Bounds)? SurfaceAt(System.Drawing.Point point)
+    {
+        foreach (var (_, host, bounds) in Surfaces)
+        {
+            if (bounds.Contains(point) && host.RootVisual is { } root)
+            {
+                return (root, bounds);
+            }
+        }
+
+        return null;
+    }
+
     private static void Reload()
+    {
+        ReloadSurfaces();
+        SurfacesChanged?.Invoke();
+    }
+
+    private static void ReloadSurfaces()
     {
         Stop();
         Settings s = Settings.Instance;
@@ -159,7 +183,7 @@ internal static class LiveWallpaper
             Width = bounds.Width,
             Height = bounds.Height,
         });
-        Surfaces.Add((native, host));
+        Surfaces.Add((native, host, bounds));
         return host;
     }
 
@@ -191,9 +215,13 @@ internal static class LiveWallpaper
         element.SpeedRatio = s.LiveWallpaperSpeed / 100.0;
         element.Volume = s.LiveWallpaperVolume / 100.0;
         element.IsMuted = s.LiveWallpaperVolume == 0;
-        element.Effect = s.LiveWallpaperSaturation == 100 && s.LiveWallpaperVibrance == 0
+        element.Effect = s is { LiveWallpaperSaturation: 100, LiveWallpaperVibrance: 0, LiveWallpaperBrightness: 0, LiveWallpaperContrast: 100 }
             ? null
-            : new VideoColorEffect { Color = new Point(s.LiveWallpaperSaturation / 100.0, s.LiveWallpaperVibrance / 100.0) };
+            : new VideoColorEffect
+            {
+                Color = new Point(s.LiveWallpaperSaturation / 100.0, s.LiveWallpaperVibrance / 100.0),
+                Tone = new Point(s.LiveWallpaperBrightness / 100.0, s.LiveWallpaperContrast / 100.0),
+            };
     }
 
     public static void Stop()
@@ -207,7 +235,7 @@ internal static class LiveWallpaper
 
         Videos.Clear();
         IntPtr parent = IntPtr.Zero;
-        foreach (var (native, host) in Surfaces)
+        foreach (var (native, host, _) in Surfaces)
         {
             parent = GetParent(native.Handle);
             host.Dispose();

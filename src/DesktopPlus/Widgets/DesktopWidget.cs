@@ -295,6 +295,16 @@ internal class DesktopWidget : Window
         if (material == "Glass")
         {
             _glass.UseThemeKeys();
+            if (TryFindResource("GlassModel") is "Prism")
+            {
+                // Widgets carry text: keep the middle sharp and bend only the rim.
+                _glass.Model = "Crystal";
+                _glass.Refraction = 34;
+                _glass.Bezel = 26;
+                _glass.ColorSplit = 0.02;
+                _glass.Frost = 4;
+                _glass.Tint = Color.FromArgb(0x10, 0, 0, 0);
+            }
         }
         else
         {

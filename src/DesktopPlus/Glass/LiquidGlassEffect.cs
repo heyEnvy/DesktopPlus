@@ -176,6 +176,69 @@ internal sealed class LiquidGlassEffect : ShaderEffect
         }
         """;
 
+    // Prism warp, ported from charles-liquid-glass (MIT). Inside the bevel the sample point bends toward the
+    // panel centre by k = refraction * t^3.593; red bends most, blue least, so the rim fans into a rainbow.
+    private const string PrismHlsl = """
+        sampler2D Input : register(s0);
+        sampler2D Backdrop : register(s1);
+        float4 Shape : register(c0);
+        float4 Map : register(c1);
+        float4 Optics : register(c2);
+        float4 Tint : register(c3);
+        float4 Element : register(c4);
+        float4 Grade : register(c5);
+
+        float3 sampleAt(float2 panelUv)
+        {
+            return tex2D(Backdrop, saturate(Map.xy + panelUv * Map.zw)).rgb;
+        }
+
+        float4 main(float2 uv : TEXCOORD) : COLOR
+        {
+            float2 size = Element.xy;
+            float2 hs = Shape.xy * 0.5;
+            float r = min(Shape.z, min(hs.x, hs.y));
+            float2 p = uv * size - size * 0.5 - Element.zw;
+            float2 q = abs(p) - (hs - r);
+            float2 outside = max(q, 0);
+            float lo = length(outside);
+            float inside = r - (lo + min(max(q.x, q.y), 0));
+            float alpha = saturate(inside + 0.5);
+
+            float t = saturate(1 - inside / max(Shape.w, 0.001));
+            float k = Optics.x * pow(t, 3.593);
+        #ifdef CRYSTAL
+            // Clear crystal: the middle is exactly true, the rim squeezes inward along its normal and only the rim is frosted.
+            float2 aim = -(lo > 0 ? outside / lo * sign(p) : (q.x > q.y ? float2(sign(p.x), 0) : float2(0, sign(p.y))));
+            float2 frost = Optics.w * t / size;
+            // Uneven rim: bend strength and direction drift along the edge, fixed per position.
+            float2 g = p / 21;
+            float wob = sin(g.x * 1.7 + sin(g.y * 2.3)) + sin(g.y * 1.3 + sin(g.x * 2.9));
+            k *= 1 + 0.3 * wob;
+            aim += 0.35 * float2(sin(g.y * 2.1 + g.x), cos(g.x * 1.9 - g.y));
+        #else
+            float2 aim = -p / max(length(p), 0.001);
+            float2 frost = Optics.w / size;
+        #endif
+            float2 bend = aim * k / size;
+            float3 c;
+            c.r = sampleAt(uv + bend * (1 + Optics.y)).r;
+            c.g = sampleAt(uv + bend).g;
+            c.b = sampleAt(uv + bend * (1 - Optics.y)).b;
+            float3 soft = (sampleAt(uv + bend + frost) + sampleAt(uv + bend - frost)
+                         + sampleAt(uv + bend + float2(frost.x, -frost.y)) + sampleAt(uv + bend - float2(frost.x, -frost.y))) / 4;
+            c = lerp(soft, c, 0.55 + 0.45 * t);
+
+            c = lerp(c, Tint.rgb, Tint.a);
+
+            float edge = pow(saturate(1 - inside / 2.5), 2);
+            float facing = dot(normalize(float2(-0.6, -0.8)), outside / max(lo, 0.001));
+            c = saturate(c + Optics.z * edge * (0.25 + 0.35 * saturate(facing)));
+
+            return float4(c * alpha, alpha);
+        }
+        """;
+
     private static readonly Dictionary<string, PixelShader> Shaders = new();
 
     public static readonly DependencyProperty InputProperty = RegisterPixelShaderSamplerProperty(nameof(Input), typeof(LiquidGlassEffect), 0);
@@ -243,10 +306,10 @@ internal sealed class LiquidGlassEffect : ShaderEffect
 
     public static PixelShader ShaderFor(string model)
     {
-        string key = model == "Lenso" ? "Lenso" : "";
+        string key = model is "Lenso" or "Prism" or "Crystal" ? model : "";
         if (!Shaders.TryGetValue(key, out PixelShader? shader))
         {
-            shader = Compile(key == "Lenso" ? LensoHlsl : Hlsl);
+            shader = Compile(key switch { "Lenso" => LensoHlsl, "Prism" => PrismHlsl, "Crystal" => "#define CRYSTAL\n" + PrismHlsl, _ => Hlsl });
             Shaders[key] = shader;
         }
 

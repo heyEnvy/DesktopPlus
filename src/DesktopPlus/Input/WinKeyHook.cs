@@ -109,14 +109,14 @@ internal sealed class WinKeyHook : IDisposable
             bool alone = !_combo && HandleWinAlone;
             if (alone || _swallowWinUp)
             {
+                // Mask tap makes Windows ignore the Win release (no Start menu). The real Win-up is
+                // never swallowed: a swallowed up whose injected replacement got lost left Win stuck
+                // down, turning later keys into Win+W/S/R.
                 ShellKeys.Tap(ShellKeys.MaskKey);
-                ShellKeys.SendUp((ushort)key.vkCode);
                 if (alone)
                 {
                     _ui.BeginInvoke(() => WinAlone?.Invoke());
                 }
-
-                return 1;
             }
         }
         else if (down && _winDown && key.vkCode is not (VK_SHIFT or VK_LSHIFT or VK_RSHIFT))

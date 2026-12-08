@@ -25,8 +25,6 @@ internal static class ShellKeys
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
-    public static void SendUp(ushort key) => SendInput(1, [Key(key, KeyUp)], Marshal.SizeOf<INPUT>());
-
     public static void Tap(ushort key) => SendInput(2, [Key(key, 0), Key(key, KeyUp)], Marshal.SizeOf<INPUT>());
 
     private static INPUT Key(ushort vk, uint flags) => new()
