@@ -24,7 +24,12 @@ public partial class TaskButton : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as TaskButtonModel);
-        Loaded += (_, _) => Settings.Instance.PropertyChanged += Settings_PropertyChanged;
+        // A moved button is unloaded and reloaded without a new DataContext, so it must re-attach itself.
+        Loaded += (_, _) =>
+        {
+            Settings.Instance.PropertyChanged += Settings_PropertyChanged;
+            Attach(DataContext as TaskButtonModel);
+        };
         Unloaded += (_, _) =>
         {
             Settings.Instance.PropertyChanged -= Settings_PropertyChanged;
@@ -362,15 +367,15 @@ public partial class TaskButton : UserControl
         return item;
     }
 
-    private const string PinFormat = "DesktopPlus.PinnedTask";
+    internal const string PinFormat = "DesktopPlus.Task";
     private System.Windows.Point _pressed;
 
     private void Btn_PreviewMouseDown(object sender, MouseButtonEventArgs e) => _pressed = e.GetPosition(this);
 
-    // Dragging a pinned button onto another pinned button moves it there; the pin order is the bar order.
+    // Dragging a button over another one of the same kind (pinned or running) swaps them as you go.
     private void Btn_PreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || _model?.PinPath is not { } pin)
+        if (e.LeftButton != MouseButtonState.Pressed || _model == null)
         {
             return;
         }
@@ -378,12 +383,12 @@ public partial class TaskButton : UserControl
         Vector moved = e.GetPosition(this) - _pressed;
         if (Math.Abs(moved.X) > SystemParameters.MinimumHorizontalDragDistance || Math.Abs(moved.Y) > SystemParameters.MinimumVerticalDragDistance)
         {
-            DragDrop.DoDragDrop(Btn, new DataObject(PinFormat, pin), DragDropEffects.Move);
+            DragDrop.DoDragDrop(Btn, new DataObject(PinFormat, _model), DragDropEffects.Move);
         }
     }
 
     private DragDropEffects EffectFor(DragEventArgs e) =>
-        e.Data.GetDataPresent(PinFormat) ? (_model?.IsPinned == true ? DragDropEffects.Move : DragDropEffects.None)
+        e.Data.GetData(PinFormat) is TaskButtonModel from ? (from.IsPinned == _model?.IsPinned ? DragDropEffects.Move : DragDropEffects.None)
         : e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link
         : DragDropEffects.None;
 
@@ -408,15 +413,9 @@ public partial class TaskButton : UserControl
     private void Btn_Drop(object sender, DragEventArgs e)
     {
         _dragTimer.Stop();
-        if (e.Data.GetData(PinFormat) is string from && _model?.PinPath is { } to)
+        if (e.Data.GetDataPresent(PinFormat))
         {
-            var pins = Settings.Instance.Pinned;
-            int a = pins.IndexOf(from), b = pins.IndexOf(to);
-            if (a >= 0 && b >= 0 && a != b)
-            {
-                pins.Move(a, b);
-            }
-
+            e.Handled = true;
             return;
         }
 

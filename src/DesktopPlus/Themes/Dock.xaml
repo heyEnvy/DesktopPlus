@@ -44,4 +44,14 @@
 
     <SolidColorBrush x:Key="PopupBackground" Color="#F01C1C1E" />
     <CornerRadius x:Key="PopupCornerRadius">14</CornerRadius>
+
+    <!-- Start menu: the panel itself is the glass, so the body stays clear with a soft top highlight. -->
+    <SolidColorBrush x:Key="PopupGlassBackground" Color="Transparent" />
+    <LinearGradientBrush x:Key="PopupSheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#26FFFFFF" />
+        <GradientStop Offset="0.35" Color="#00FFFFFF" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PopupInnerBorder" Color="#28FFFFFF" />
+    <SolidColorBrush x:Key="SearchBoxBackground" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="PopupItemHover" Color="#24FFFFFF" />
 </ResourceDictionary>

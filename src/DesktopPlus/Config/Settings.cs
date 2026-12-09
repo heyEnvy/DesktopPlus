@@ -33,7 +33,13 @@ public sealed record AppRule(string App, string Action)
 
 public enum TemperatureUnit { Automatic, Celsius, Fahrenheit }
 
+public enum LyricsStyle { Compact, Large }
+
+public enum VisualizerStyle { Bars, Mirror, Wave, Dots }
+
 public enum WidgetShape { Theme, Square, Rounded, Pill, Leaf, Bubble }
+public enum ExplorerStart { Home, ThisPc, Desktop, Downloads, Documents }
+public enum ExplorerRows { Compact, Comfortable, Spacious }
 
 public sealed class Settings : INotifyPropertyChanged
 {
@@ -186,6 +192,57 @@ public sealed class Settings : INotifyPropertyChanged
     private int _liveWallpaperVibrance;
     public int LiveWallpaperVibrance { get => _liveWallpaperVibrance; set => Set(ref _liveWallpaperVibrance, Math.Clamp(value, -100, 100)); }
 
+    private bool _explorerEnabled;
+    public bool ExplorerEnabled { get => _explorerEnabled; set => Set(ref _explorerEnabled, value); }
+
+    private ExplorerStart _explorerStart = ExplorerStart.Home;
+    public ExplorerStart ExplorerStart { get => _explorerStart; set => Set(ref _explorerStart, value); }
+
+    private ExplorerRows _explorerRows = ExplorerRows.Comfortable;
+    public ExplorerRows ExplorerRows { get => _explorerRows; set => Set(ref _explorerRows, value); }
+
+    private bool _explorerShowHidden;
+    public bool ExplorerShowHidden { get => _explorerShowHidden; set => Set(ref _explorerShowHidden, value); }
+
+    private bool _explorerSidebar = true;
+    public bool ExplorerSidebar { get => _explorerSidebar; set => Set(ref _explorerSidebar, value); }
+
+    private bool _explorerShowDate = true;
+    public bool ExplorerShowDate { get => _explorerShowDate; set => Set(ref _explorerShowDate, value); }
+
+    private bool _explorerShowType = true;
+    public bool ExplorerShowType { get => _explorerShowType; set => Set(ref _explorerShowType, value); }
+
+    private bool _explorerShowSize = true;
+    public bool ExplorerShowSize { get => _explorerShowSize; set => Set(ref _explorerShowSize, value); }
+
+    private bool _explorerGlass = true;
+    public bool ExplorerGlass { get => _explorerGlass; set => Set(ref _explorerGlass, value); }
+
+    private string _explorerTheme = "";
+    public string ExplorerTheme { get => _explorerTheme; set => Set(ref _explorerTheme, value ?? ""); }
+
+    private bool _explorerDefault;
+    public bool ExplorerDefault { get => _explorerDefault; set => Set(ref _explorerDefault, value); }
+
+    private LyricsStyle _lyricsStyle = LyricsStyle.Compact;
+    public LyricsStyle LyricsStyle { get => _lyricsStyle; set => Set(ref _lyricsStyle, value); }
+
+    private string _mediaSource = "";
+    public string MediaSource { get => _mediaSource; set => Set(ref _mediaSource, value ?? ""); }
+
+    private string _widgetAccent = "";
+    public string WidgetAccent { get => _widgetAccent; set => Set(ref _widgetAccent, value ?? ""); }
+
+    private bool _showLyrics;
+    public bool ShowLyrics { get => _showLyrics; set => Set(ref _showLyrics, value); }
+
+    private int _liveWallpaperBrightness;
+    public int LiveWallpaperBrightness { get => _liveWallpaperBrightness; set => Set(ref _liveWallpaperBrightness, Math.Clamp(value, -100, 100)); }
+
+    private int _liveWallpaperContrast = 100;
+    public int LiveWallpaperContrast { get => _liveWallpaperContrast; set => Set(ref _liveWallpaperContrast, Math.Clamp(value, 0, 200)); }
+
     private Wallpaper.VideoFlip _liveWallpaperFlip;
     public Wallpaper.VideoFlip LiveWallpaperFlip { get => _liveWallpaperFlip; set => Set(ref _liveWallpaperFlip, value); }
 
@@ -221,6 +278,42 @@ public sealed class Settings : INotifyPropertyChanged
 
     private bool _pomodoroWidget;
     public bool PomodoroWidget { get => _pomodoroWidget; set => Set(ref _pomodoroWidget, value); }
+
+    private bool _quickLaunchWidget;
+    public bool QuickLaunchWidget { get => _quickLaunchWidget; set => Set(ref _quickLaunchWidget, value); }
+
+    public ObservableCollection<string> QuickLaunch { get; set; } = new();
+
+    private bool _todoWidget;
+    public bool TodoWidget { get => _todoWidget; set => Set(ref _todoWidget, value); }
+
+    /// <summary>One task per line: "x" or "-", a space, then the text.</summary>
+    private string _todoText = "";
+    public string TodoText { get => _todoText; set => Set(ref _todoText, value ?? ""); }
+
+    private bool _volumeWidget;
+    public bool VolumeWidget { get => _volumeWidget; set => Set(ref _volumeWidget, value); }
+
+    private VisualizerStyle _visualizerStyle = VisualizerStyle.Bars;
+    public VisualizerStyle VisualizerStyle { get => _visualizerStyle; set => Set(ref _visualizerStyle, value); }
+
+    private int _widgetTextShadow = 1;
+    public int WidgetTextShadow { get => _widgetTextShadow; set => Set(ref _widgetTextShadow, Math.Clamp(value, 0, 6)); }
+
+    private bool _systemMemoryDetail = true;
+    public bool SystemMemoryDetail { get => _systemMemoryDetail; set => Set(ref _systemMemoryDetail, value); }
+
+    private bool _systemGpu = true;
+    public bool SystemGpu { get => _systemGpu; set => Set(ref _systemGpu, value); }
+
+    private string _quickLaunchTitle = "Quick launch";
+    public string QuickLaunchTitle { get => _quickLaunchTitle; set => Set(ref _quickLaunchTitle, value ?? ""); }
+
+    private bool _quickLaunchAdd = true;
+    public bool QuickLaunchAdd { get => _quickLaunchAdd; set => Set(ref _quickLaunchAdd, value); }
+
+    private bool _mediaVisualizer = true;
+    public bool MediaVisualizer { get => _mediaVisualizer; set => Set(ref _mediaVisualizer, value); }
 
     private int _pomodoroMinutes = 25;
     public int PomodoroMinutes { get => _pomodoroMinutes; set => Set(ref _pomodoroMinutes, Math.Clamp(value, 1, 120)); }
@@ -388,6 +481,7 @@ public sealed class Settings : INotifyPropertyChanged
         Instance.Pinned.CollectionChanged += (_, _) => Instance.ScheduleSave();
         Instance.PinnedTrayIcons.CollectionChanged += (_, _) => Instance.ScheduleSave();
         Instance.LauncherPinned.CollectionChanged += (_, _) => Instance.ScheduleSave();
+        Instance.QuickLaunch.CollectionChanged += (_, _) => Instance.ScheduleSave();
     }
 
     public static Settings? Parse(string json) => JsonSerializer.Deserialize<Settings>(FromOldName(json), JsonOptions);

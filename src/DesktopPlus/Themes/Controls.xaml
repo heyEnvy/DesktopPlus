@@ -187,7 +187,7 @@
                             <ContentPresenter x:Name="IconHost" ContentSource="Icon" Width="16" Height="16" HorizontalAlignment="Left" />
                             <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
                             <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xEA61;" Style="{StaticResource GlyphStyle}" FontSize="10" Visibility="Collapsed" Margin="12,0,0,0" />
-                            <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" Focusable="False">
+                            <Popup x:Name="PART_Popup" Placement="Right" PlacementTarget="{Binding ElementName=Chrome}" HorizontalOffset="2" VerticalOffset="-4" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" Focusable="False">
                                 <Border Style="{StaticResource PopupPanelStyle}" Padding="4" MinWidth="180">
                                     <ItemsPresenter />
                                 </Border>

@@ -44,4 +44,19 @@
     <CornerRadius x:Key="PopupCornerRadius">6</CornerRadius>
     <SolidColorBrush x:Key="SearchBoxBackground" Color="#FF0F2E6E" />
     <SolidColorBrush x:Key="StartLogoBrush" Color="#FFFFFFFF" />
+
+    <!-- Start menu: XP-style user header and footer strip. -->
+    <LinearGradientBrush x:Key="LauncherHeaderBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF4C86EE" />
+        <GradientStop Offset="1" Color="#FF1D54C9" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LauncherHeaderRule" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#00F5A94A" />
+        <GradientStop Offset="0.5" Color="#FFF5A94A" />
+        <GradientStop Offset="1" Color="#00F5A94A" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LauncherFooterBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF4C80E5" />
+        <GradientStop Offset="1" Color="#FF2A5BD0" />
+    </LinearGradientBrush>
 </ResourceDictionary>

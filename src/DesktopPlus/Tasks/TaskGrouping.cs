@@ -15,10 +15,7 @@ public sealed record AppIdentity(string? Aumid, string? ExePath)
     }
 }
 
-public sealed record TaskSlot<TWindow>(AppIdentity App, string? PinPath, IReadOnlyList<TWindow> Windows)
-{
-    public bool IsPinned => PinPath != null;
-}
+public sealed record TaskSlot<TWindow>(AppIdentity App, string? PinPath, IReadOnlyList<TWindow> Windows);
 
 public static class TaskGrouping
 {

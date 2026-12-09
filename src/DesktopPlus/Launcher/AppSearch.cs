@@ -2,9 +2,6 @@ namespace DesktopPlus.Launcher;
 
 public static class AppSearch
 {
-    public static IReadOnlyList<T> Rank<T>(IEnumerable<T> items, Func<T, string> name, string query) =>
-        Rank(items, name, _ => [], query);
-
     public static IReadOnlyList<T> Rank<T>(IEnumerable<T> items, Func<T, string> name, Func<T, IReadOnlyList<string>> keywords, string query)
     {
         query = query.Trim();

@@ -103,7 +103,7 @@
                     </Button>
                 </StackPanel>
 
-                <ItemsControl x:Name="TaskItems" Focusable="False">
+                <ItemsControl x:Name="TaskItems" Focusable="False" AllowDrop="True" PreviewDragOver="TaskItems_DragOver">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="{Binding Orientation, RelativeSource={RelativeSource AncestorType=bar:Taskbar}}" />
@@ -129,6 +129,7 @@
     <appbar:AppBarWindow.ContextMenu>
         <ContextMenu>
             <MenuItem Header="Task Manager" Click="TaskManager_Click" />
+            <MenuItem x:Name="QolMenu" Header="QoL apps" />
             <Separator />
             <MenuItem Header="Desktop+ settings" Click="Settings_Click" />
             <MenuItem Header="Exit Desktop+" Click="Exit_Click" />

@@ -6,6 +6,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Threading;
+using DesktopPlus.Bar;
 using DesktopPlus.Config;
 using DesktopPlus.Glass;
 using DesktopPlus.Themes;
@@ -65,21 +67,61 @@ internal class DesktopWidget : Window
             Template = GripTemplate(),
         };
         _grip.DragDelta += (_, e) => Rescale(_scale + (e.HorizontalChange + e.VerticalChange) / 2 / Math.Max(_card.ActualWidth, 1));
-        _grip.DragCompleted += (_, _) => Remember();
+        _grip.DragCompleted += (_, _) =>
+        {
+            KeepOnScreen();
+            Remember();
+        };
+        // A big widget can grow past the screen edge and take its grip with it, so the wheel resizes too.
+        PreviewMouseWheel += (_, e) =>
+        {
+            // Widgets never take focus, so WPF's own modifier state is stale; ask Windows.
+            if ((GetAsyncKeyState(0x11) & 0x8000) != 0 && !Settings.Instance.LockWidgets)
+            {
+                e.Handled = true;
+                Rescale(_scale + e.Delta / 1200.0);
+                KeepOnScreen();
+                Remember();
+            }
+        };
         Content = new Grid { Children = { _body, _grip } };
         LocationChanged += (_, _) => UpdateBackdrop();
-        SizeChanged += (_, _) => UpdateBackdrop();
+        SizeChanged += (_, _) =>
+        {
+            UpdateBackdrop();
+            Dispatcher.BeginInvoke(UpdateBackdrop, System.Windows.Threading.DispatcherPriority.Loaded); // once the window has taken its new size
+        };
         Closed += (_, _) => _backdrop?.Dispose();
 
         _lockItem = new MenuItem { Header = "Lock position and size", IsCheckable = true };
         _lockItem.Click += (_, _) => Settings.Instance.LockWidgets = _lockItem.IsChecked;
-        var reset = new MenuItem { Header = "Reset size" };
-        reset.Click += (_, _) =>
+        // The grip is small and hidden until hover, so the right-click menu resizes too.
+        var size = new MenuItem { Header = "Size" };
+        foreach (double percent in new[] { 60, 75, 100, 125, 150, 200, 250 })
         {
-            Rescale(1);
-            Remember();
+            var item = new MenuItem { Header = $"{percent}%" + (percent == 100 ? " (default)" : "") };
+            item.Click += (_, _) =>
+            {
+                Rescale(percent / 100);
+                KeepOnScreen();
+                Remember();
+            };
+            size.Items.Add(item);
+        }
+
+        var smaller = new MenuItem { Header = "Smaller" };
+        smaller.Click += (_, _) => Nudge(-0.15);
+        var bigger = new MenuItem { Header = "Bigger" };
+        bigger.Click += (_, _) => Nudge(0.15);
+        size.Items.Insert(0, new Separator());
+        size.Items.Insert(0, smaller);
+        size.Items.Insert(0, bigger);
+        ContextMenu = new ContextMenu { Items = { _lockItem, size } };
+        ContextMenuOpening += (_, _) =>
+        {
+            size.IsEnabled = !Settings.Instance.LockWidgets;
+            size.Header = size.IsEnabled ? "Size" : "Size (untick Lock first)";
         };
-        ContextMenu = new ContextMenu { Items = { _lockItem, reset } };
 
         MouseEnter += (_, _) => _grip.Opacity = Settings.Instance.LockWidgets ? 0 : 0.8;
         MouseLeave += (_, _) => _grip.Opacity = 0;
@@ -128,6 +170,9 @@ internal class DesktopWidget : Window
         _grip.IsEnabled = !locked;
         _grip.Opacity = 0;
         _lockItem.IsChecked = locked;
+        // Thickness 0 is off; each step makes the shadow a little longer and wider.
+        int shadow = Settings.Instance.WidgetTextShadow;
+        Body.Effect = shadow == 0 ? null : new DropShadowEffect { Color = Colors.Black, BlurRadius = 1 + shadow, ShadowDepth = 0.5 + shadow * 0.6, Opacity = 0.4 };
 
         string name = Settings.Instance.WidgetTheme == MatchTaskbar ? Settings.Instance.Theme : Settings.Instance.WidgetTheme;
         if (_theme != null)
@@ -149,6 +194,15 @@ internal class DesktopWidget : Window
         if (s.WidgetFont.Length > 0)
         {
             Resources["BarFont"] = new FontFamily(s.WidgetFont);
+        }
+
+        if (Taskbar.ParseColor(s.WidgetAccent) is Color accent)
+        {
+            Resources["AccentBrush"] = new SolidColorBrush(accent);
+        }
+        else
+        {
+            Resources.Remove("AccentBrush");
         }
 
         _text = TryFindResource("Foreground") as Brush ?? Brushes.White;
@@ -336,8 +390,12 @@ internal class DesktopWidget : Window
         if (active && GetWindowRect(hwnd, out Rect32 r))
         {
             const int pad = 48;
-            _backdrop.SetArea(new Int32Rect(r.Left - pad, r.Top - pad, r.Right - r.Left + 2 * pad, r.Bottom - r.Top + 2 * pad),
-                GlassDebug ? new Point(-(r.Right - r.Left) - 2 * pad, 0) : default);
+            // The window's own rectangle can lag a frame behind when its content grows (a longer lyric), which left the glass sized for the old, shorter window.
+            double scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+            int width = ActualWidth > 0 ? (int)Math.Round(ActualWidth * scale) : r.Right - r.Left;
+            int height = ActualHeight > 0 ? (int)Math.Round(ActualHeight * scale) : r.Bottom - r.Top;
+            _backdrop.SetArea(new Int32Rect(r.Left - pad, r.Top - pad, width + 2 * pad, height + 2 * pad),
+                GlassDebug ? new Point(-width - 2 * pad, 0) : default);
         }
 
         _backdrop.Running = active;
@@ -355,11 +413,32 @@ internal class DesktopWidget : Window
         SetWindowLongPtr(hwnd, GWLP_HWNDPARENT, FindWindow("Progman", null));
     }
 
+    private void Nudge(double step)
+    {
+        Rescale(_scale + step);
+        KeepOnScreen();
+        Remember();
+    }
+
     private void Rescale(double scale)
     {
         _scale = Math.Clamp(scale, MinScale, MaxScale);
         _body.LayoutTransform = new ScaleTransform(_scale, _scale);
+        // The glass sits 8 units inside the window, and those scale; keep the grip on its corner.
+        _grip.Margin = new Thickness(0, 0, 8 * _scale + 2, 8 * _scale + 2);
         TextOptions.SetTextFormattingMode(this, _scale == 1 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
+    }
+
+    // Pulls the widget back so its whole window, and so its resize grip, is on screen.
+    private void KeepOnScreen()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            double right = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth, bottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
+            Left = Math.Max(SystemParameters.VirtualScreenLeft, Math.Min(Left, right - ActualWidth));
+            Top = Math.Max(SystemParameters.VirtualScreenTop, Math.Min(Top, bottom - ActualHeight));
+            Remember();
+        });
     }
 
     private void Place()
@@ -374,8 +453,10 @@ internal class DesktopWidget : Window
             return;
         }
 
-        Left = work.Right - ActualWidth - 16;
-        Top = work.Top + 16 + Index * 150;
+        // Six to a column, then a new column to the left, so late widgets are not placed below the screen.
+        Left = work.Right - ActualWidth - 16 - Index / 6 * 280;
+        Top = work.Top + 16 + Index % 6 * 150;
+        KeepOnScreen();
     }
 
     private void Remember()
@@ -397,13 +478,16 @@ internal class DesktopWidget : Window
 
     private static Control? FindControl(DependencyObject? node)
     {
-        while (node != null && node is not (ButtonBase or TextBoxBase))
+        while (node != null && node is not (ButtonBase or TextBoxBase or RangeBase))
         {
             node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
         }
 
         return node as Control;
     }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindow(string className, string? windowName);

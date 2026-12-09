@@ -1,0 +1,246 @@
+﻿<Window x:Class="DesktopPlus.Explorer.ExplorerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:glass="clr-namespace:DesktopPlus.Glass"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        Title="Files"
+        Icon="pack://application:,,,/Assets/explorer.ico"
+        Width="1100"
+        Height="700"
+        MinWidth="680"
+        MinHeight="420"
+        WindowStyle="SingleBorderWindow"
+        Background="{DynamicResource PopupBackground}"
+        Foreground="{DynamicResource Foreground}"
+        FontFamily="{DynamicResource BarFont}"
+        TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- Set from Settings in ExplorerWindow.ApplyOptions -->
+        <GridLength x:Key="DateCol">160</GridLength>
+        <GridLength x:Key="TypeCol">130</GridLength>
+        <GridLength x:Key="SizeCol">110</GridLength>
+        <Visibility x:Key="DateVis">Visible</Visibility>
+        <Visibility x:Key="TypeVis">Visible</Visibility>
+        <Visibility x:Key="SizeVis">Visible</Visibility>
+        <sys:Double x:Key="RowHeight">30</sys:Double>
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource Foreground}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="{DynamicResource ButtonCornerRadius}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonHoverBackground}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style x:Key="Glyph" TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Stretch" Value="None" />
+        </Style>
+        <Style x:Key="RowItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="4,0">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PopupItemHover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ButtonActiveBackground}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="RowTemplate">
+            <Grid Height="{DynamicResource RowHeight}" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="120" />
+                    <ColumnDefinition Width="{DynamicResource DateCol}" />
+                    <ColumnDefinition Width="{DynamicResource TypeCol}" />
+                    <ColumnDefinition Width="{DynamicResource SizeCol}" />
+                </Grid.ColumnDefinitions>
+                <DockPanel Margin="0,0,8,0">
+                    <Image Source="{Binding Item.LargeIcon}" Width="20" Height="20" Margin="0,0,10,0" DockPanel.Dock="Left" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource Foreground}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock Grid.Column="1" Visibility="{DynamicResource DateVis}" Text="{Binding ModifiedText}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Visibility="{DynamicResource TypeVis}" Text="{Binding TypeName}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleForeground}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Visibility="{DynamicResource SizeVis}" Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource SubtleForeground}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="SideTemplate">
+            <DockPanel Height="{DynamicResource RowHeight}" Background="Transparent">
+                <Image Source="{Binding Item.LargeIcon}" Width="18" Height="18" Margin="0,0,10,0" DockPanel.Dock="Left" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource Foreground}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="SideHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="16,14,0,4" />
+        </Style>
+        <Style x:Key="SortHeader" TargetType="Button" BasedOn="{StaticResource PopupItemStyle}">
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForeground}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar and toolbar share one backdrop: glass on glass themes, a flat panel otherwise. -->
+        <glass:GlassPanel x:Name="Glass" Grid.RowSpan="2" Visibility="Collapsed" />
+        <Border x:Name="ChromeBg" Grid.RowSpan="2" Background="{DynamicResource PopupBackground}" />
+        <Border Grid.RowSpan="2" IsHitTestVisible="False" Background="{DynamicResource PopupSheen}" />
+        <Border Grid.Row="1" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource PopupBorderBrush}" />
+
+        <DockPanel Grid.Row="0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource CaptionButton}" Click="Minimize_Click" ToolTip="Minimize">
+                    <Path Style="{StaticResource Glyph}" Data="M0,5 H10" />
+                </Button>
+                <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Click="Maximize_Click" ToolTip="Maximize">
+                    <Path Style="{StaticResource Glyph}" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+                </Button>
+                <Button Style="{StaticResource CaptionButton}" Click="Close_Click" ToolTip="Close">
+                    <Path Style="{StaticResource Glyph}" Data="M0,0 L10,10 M10,0 L0,10" />
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="TitleText" Margin="16,0,0,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="10,0,10,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="220" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BackButton" Style="{StaticResource ToolButton}" Click="Back_Click" ToolTip="Back (Alt+Left)">
+                    <Path Style="{StaticResource Glyph}" Data="M8,1 L2,7 L8,13 M2,7 H14" />
+                </Button>
+                <Button x:Name="ForwardButton" Style="{StaticResource ToolButton}" Click="Forward_Click" ToolTip="Forward (Alt+Right)">
+                    <Path Style="{StaticResource Glyph}" Data="M8,1 L14,7 L8,13 M14,7 H2" />
+                </Button>
+                <Button x:Name="UpButton" Style="{StaticResource ToolButton}" Click="Up_Click" ToolTip="Up (Alt+Up)">
+                    <Path Style="{StaticResource Glyph}" Data="M1,8 L7,2 L13,8 M7,2 V14" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="Refresh_Click" ToolTip="Refresh (F5)">
+                    <Path Style="{StaticResource Glyph}" Data="M13,7 A6,6 0 1 1 11,2.6 M13,1 V5 H9" />
+                </Button>
+            </StackPanel>
+            <Border Grid.Column="1" Margin="8,0" Height="32" CornerRadius="16" Padding="14,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    Background="{DynamicResource SearchBoxBackground}" BorderThickness="1" BorderBrush="{DynamicResource PopupBorderBrush}">
+                <TextBox x:Name="Address" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" FontSize="13"
+                         Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}"
+                         GotKeyboardFocus="Address_GotFocus" PreviewKeyDown="Address_KeyDown" />
+            </Border>
+            <Border Grid.Column="2" Height="32" CornerRadius="16" Padding="14,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    Background="{DynamicResource SearchBoxBackground}" BorderThickness="1" BorderBrush="{DynamicResource PopupBorderBrush}">
+                <Grid>
+                    <TextBlock x:Name="FilterHint" Text="Filter this folder" VerticalAlignment="Center" FontSize="13" IsHitTestVisible="False"
+                               Foreground="{DynamicResource SubtleForeground}" />
+                    <TextBox x:Name="Filter" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" FontSize="13"
+                             Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}" TextChanged="Filter_TextChanged" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Background="{DynamicResource PopupBackground}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SideCol" Width="220" />
+                <ColumnDefinition x:Name="SideRule" Width="1" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer x:Name="SidePane" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel Margin="0,0,0,10">
+                    <TextBlock Text="Quick access" Style="{StaticResource SideHeader}" />
+                    <ListBox x:Name="QuickList" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource SideTemplate}"
+                             ItemContainerStyle="{StaticResource RowItem}" SelectionChanged="Side_SelectionChanged" Focusable="False" />
+                    <TextBlock Text="This PC" Style="{StaticResource SideHeader}" />
+                    <ListBox x:Name="DriveList" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource SideTemplate}"
+                             ItemContainerStyle="{StaticResource RowItem}" SelectionChanged="Side_SelectionChanged" Focusable="False" />
+                </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Column="1" Background="{DynamicResource PopupBorderBrush}" />
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="12,6,12,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="120" />
+                        <ColumnDefinition Width="{DynamicResource DateCol}" />
+                        <ColumnDefinition Width="{DynamicResource TypeCol}" />
+                        <ColumnDefinition Width="{DynamicResource SizeCol}" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource SortHeader}" Tag="Name" Click="Sort_Click" HorizontalContentAlignment="Left" Padding="30,4,0,4"><TextBlock x:Name="SortName" Text="Name" /></Button>
+                    <Button Grid.Column="1" Visibility="{DynamicResource DateVis}" Style="{StaticResource SortHeader}" Tag="Modified" Click="Sort_Click" HorizontalContentAlignment="Left"><TextBlock x:Name="SortModified" Text="Date modified" /></Button>
+                    <Button Grid.Column="2" Visibility="{DynamicResource TypeVis}" Style="{StaticResource SortHeader}" Tag="Type" Click="Sort_Click" HorizontalContentAlignment="Left"><TextBlock x:Name="SortType" Text="Type" /></Button>
+                    <Button Grid.Column="3" Visibility="{DynamicResource SizeVis}" Style="{StaticResource SortHeader}" Tag="Size" Click="Sort_Click" HorizontalContentAlignment="Right"><TextBlock x:Name="SortSize" Text="Size" /></Button>
+                </Grid>
+                <ListBox x:Name="Files" Grid.Row="1" Background="Transparent" BorderThickness="0" SelectionMode="Single"
+                         ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource RowItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" TextSearch.TextPath="Name" VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="Files_DoubleClick"
+                         ContextMenuOpening="Files_ContextMenuOpening">
+                    <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
+                </ListBox>
+                <TextBlock x:Name="EmptyText" Grid.Row="1" Text="This folder is empty." HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
+                           Foreground="{DynamicResource SubtleForeground}" Visibility="Collapsed" IsHitTestVisible="False" />
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PopupBorderBrush}" Padding="16,0,12,0">
+            <DockPanel>
+                <CheckBox x:Name="HiddenBox" DockPanel.Dock="Right" Content="Show hidden files" VerticalAlignment="Center" FontSize="12"
+                          Foreground="{DynamicResource SubtleForeground}" Click="Hidden_Click" Focusable="False" />
+                <TextBlock x:Name="Status" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SubtleForeground}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

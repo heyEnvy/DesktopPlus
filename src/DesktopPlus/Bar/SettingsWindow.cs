@@ -1,11 +1,10 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Media;
-using DesktopPlus.Launcher;
 using DesktopPlus.Config;
 using DesktopPlus.Themes;
 using ManagedShell.AppBar;
@@ -16,18 +15,36 @@ namespace DesktopPlus.Bar;
 public sealed partial class SettingsWindow : Window
 {
     private static SettingsWindow? _open;
-    private readonly ListBox _nav = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(12, 0, 12, 12) };
-    private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(44, 32, 40, 32) };
+    private readonly ListBox _nav = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(12, 4, 12, 12) };
+    private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(40, 20, 40, 36) };
     private StackPanel _rows = new();
     private StackPanel _pageRoot = new();
     private string _pageTitle = "";
+    private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold };
+
+    // A nav entry whose pages are sub tabs under the title, like Taskbar+ and Widgets.
+    private sealed class TabGroup(string prefix)
+    {
+        public readonly string Prefix = prefix;
+        public readonly StackPanel Root = new() { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Stretch };
+        public readonly ContentControl Body = new();
+        public readonly ListBox Tabs = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        public readonly Border Host = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(2), Margin = new Thickness(0, 16, 0, 0), Visibility = Visibility.Collapsed };
+        public readonly List<StackPanel> Pages = [];
+        public StackPanel? All;
+        public bool Wrap;
+    }
+
+    private readonly TabGroup _taskbarTabs = new("Taskbar"), _widgetTabs = new("Widget");
+    private TabGroup _group = null!;
+    private TabGroup[] Groups => [_taskbarTabs, _widgetTabs];
 
     private SettingsWindow()
     {
         Title = "Desktop+ settings";
-        Width = 920;
-        Height = 680;
-        MinWidth = 720;
+        Width = 980;
+        Height = 700;
+        MinWidth = 800;
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ThemeManager.PinDark(this);
@@ -35,27 +52,37 @@ public sealed partial class SettingsWindow : Window
         SetResourceReference(BackgroundProperty, "SettingsBackground");
         SetResourceReference(ForegroundProperty, "Foreground");
         SetResourceReference(FontFamilyProperty, "BarFont");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
 
         _nav.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "NavItemStyle");
         _nav.SelectionChanged += (_, _) =>
         {
-            if (_nav.SelectedItem is ListBoxItem { Tag: StackPanel page })
+            if (_nav.SelectedItem is ListBoxItem { Tag: StackPanel page } item)
             {
                 _page.Content = page;
                 _page.ScrollToTop();
+                _title.Text = item.Uid;
+                foreach (TabGroup g in Groups)
+                {
+                    g.Host.Visibility = page == g.Root && g.All == null ? Visibility.Visible : Visibility.Collapsed;
+                }
             }
         };
+        _title.SetResourceReference(FontFamilyProperty, "SettingsDisplayFont");
+        foreach (TabGroup g in Groups)
+        {
+            g.Host.SetResourceReference(Border.BackgroundProperty, "SettingsTrack");
+            g.Host.Child = g.Tabs;
+        }
 
-        var side = new DockPanel { Width = 248 };
+        var side = new DockPanel { Width = 232 };
         side.SetResourceReference(BackgroundProperty, "SettingsSky");
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(26, 28, 24, 24) };
-        var moon = new System.Windows.Shapes.Path { Data = ShellIcons.Start(StartIcon.Moon) };
-        moon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentBrush");
-        brand.Children.Add(new Viewbox { Width = 22, Height = 22, Child = new Grid { Width = 20, Height = 20, Children = { moon } } });
-        var name = new TextBlock { Text = "Desktop+", FontSize = 21, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var orb = new Image { Width = 34, Height = 34, Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/DesktopPlus;component/Assets/orb.png")) };
+        RenderOptions.SetBitmapScalingMode(orb, BitmapScalingMode.HighQuality);
+        var name = new TextBlock { Text = "Desktop+", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         name.SetResourceReference(FontFamilyProperty, "SettingsDisplayFont");
-        brand.Children.Add(name);
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(22, 26, 20, 22), Children = { orb, name } };
         DockPanel.SetDock(brand, Dock.Top);
         side.Children.Add(brand);
         var search = SearchBox();
@@ -66,16 +93,25 @@ public sealed partial class SettingsWindow : Window
         var edge = new Border { Width = 1, HorizontalAlignment = HorizontalAlignment.Right };
         edge.SetResourceReference(BackgroundProperty, "SettingsHairline");
         var sidebar = new Grid { Children = { side, edge } };
+
+        // Title and sub tabs stay put while the settings scroll under them.
+        var header = new StackPanel { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(40, 26, 40, 0), Children = { _title, _taskbarTabs.Host, _widgetTabs.Host } };
+        DockPanel.SetDock(header, Dock.Top);
+        var right = new DockPanel();
+        right.Children.Add(header);
+        right.Children.Add(_page);
         var root = new DockPanel();
         DockPanel.SetDock(sidebar, Dock.Left);
         root.Children.Add(sidebar);
-        root.Children.Add(_page);
+        root.Children.Add(right);
         Content = root;
 
         Closed += (_, _) => _open = null;
         SourceInitialized += (_, _) => Dwm.DarkTitleBar(this);
         ContentRendered += (_, _) => Dwm.CaptionColor(this, (Color)FindResource("CaptionColor"));
         Build();
+        _taskbarTabs.Tabs.SelectedIndex = 0;
+        _widgetTabs.Tabs.SelectedIndex = 0;
         _nav.SelectedIndex = 0;
     }
 
@@ -88,7 +124,8 @@ public sealed partial class SettingsWindow : Window
 
     private void Build()
     {
-        Page("Taskbar", "");
+        TabsPage(_taskbarTabs, "Taskbar+", "");
+        SubPage("Layout");
         Choice<AppBarEdge>("Position on screen", nameof(Settings.Edge));
         Choice<BarSize>("Size", nameof(Settings.Size));
         Choice<TaskAlignment>("Alignment", nameof(Settings.Alignment));
@@ -98,15 +135,15 @@ public sealed partial class SettingsWindow : Window
         Toggle("Show taskbar on all displays", nameof(Settings.ShowOnAllMonitors));
         Choice<MultiMonitorTasks>("With several displays, show apps on", nameof(Settings.MultiMonitorTasks));
 
-        Page("Appearance", "");
+        SubPage("Appearance");
         ThemeRow();
         ColorRow(nameof(Settings.BarColor), "Bar color", "Pick one, or type a hex color like #1E1E2E. Add alpha in front (#80000000) to see through it.");
         Choice<AccentSource>("Accent color", nameof(Settings.AccentSource), "Wallpaper picks a color from your wallpaper and follows it when it changes.");
 
-        Page("Theme editor", "\uF6D7", "Make your own theme: pick colors, corners and glass, and see them on the taskbar as you go.");
+        Section("Theme editor", "Make your own theme: pick colors, corners and glass, and see them on the taskbar as you go.");
         ThemeEditorRows();
 
-        Page("Start and search", "");
+        SubPage("Start & Search");
         Section("Start");
         Toggle("Start button", nameof(Settings.ShowStart));
         Choice<StartAction>("Start opens", nameof(Settings.StartAction));
@@ -124,7 +161,7 @@ public sealed partial class SettingsWindow : Window
         Toggle("Widgets", nameof(Settings.ShowWidgets));
         Toggle("Copilot", nameof(Settings.ShowCopilot));
 
-        Page("Task buttons", "");
+        SubPage("Buttons");
         Section("Look");
         Choice<CombineMode>("Combine buttons and hide labels", nameof(Settings.Combine));
         Toggle("Show labels on uncombined buttons", nameof(Settings.ShowLabels));
@@ -143,9 +180,10 @@ public sealed partial class SettingsWindow : Window
         Toggle("End task in right-click menu", nameof(Settings.ShowEndTask));
         Toggle("Win+1 to Win+9 open taskbar apps", nameof(Settings.WinNumberHotkeys));
 
-        Page("Taskbar corner", "");
+        SubPage("Tray & Clock");
         Section("Tray");
         Toggle("Media controls", nameof(Settings.ShowMedia), "What's playing, with play, pause and skip. Works with Spotify, browsers and most players.");
+        Toggle("Show lyrics on media", nameof(Settings.ShowLyrics), "Adds the song's lyrics to the media panel for Spotify and other music players. They come from lrclib.net, which is sent only the artist, title and length of the playing song.");
         Toggle("System tray", nameof(Settings.ShowTray));
         Toggle("Wi-Fi, volume and battery open Quick Settings", nameof(Settings.SystemIconsOpenQuickSettings));
         Toggle("Input language", nameof(Settings.ShowLanguage));
@@ -158,17 +196,17 @@ public sealed partial class SettingsWindow : Window
         Toggle("Show desktop button", nameof(Settings.ShowDesktopButton));
         Toggle("Peek at desktop when hovering it", nameof(Settings.PeekDesktop));
 
-        Page("Tray icons", "", "Icons that always show. The rest go in the overflow menu.");
+        Section("Tray icons", "Icons that always show. The rest go in the overflow menu.");
         TrayIconRows();
 
-        Page("Dock", "\uEAD7", "A second bar you fill with anything, in any order, with its own look. Items you put on the Dock leave the taskbar.");
+        SubPage("Dock", "A second bar you fill with anything, in any order, with its own look. Items you put on the Dock leave the taskbar.");
         Toggle("Show the Dock", nameof(Settings.SecondBar));
         Choice<AppBarEdge>("Position on screen", nameof(Settings.SecondBarEdge), "On the same edge as the taskbar, the two bars stack.");
         DockItemRows();
         Section("Look");
         Choice<DockWidth>("Width", nameof(Settings.DockWidth), "Fit shrinks the Dock to its items so it floats. Full spans the edge; spacers then push items apart.");
         Choice<DockAlign>("Position when it fits", nameof(Settings.DockAlign));
-        DockThemeRow();
+        ThemeRow("Dock theme", nameof(Settings.DockTheme), "Give the Dock a different theme from the taskbar.");
         ColorRow(nameof(Settings.DockColor), "Dock color", "Leave on Theme default to use the Dock theme's color.");
         NumberRow("Height", nameof(Settings.DockSize), 2, v => $"{v} px");
         NumberRow("Gap from the screen edge", nameof(Settings.DockGap), 2, v => $"{v} px", "Adds space around the Dock so it floats off the edge.");
@@ -178,29 +216,68 @@ public sealed partial class SettingsWindow : Window
         Toggle("Keep windows out of the Dock", nameof(Settings.DockReserve), "Off lets windows go under the Dock, like a floating dock.");
         Toggle("Automatically hide the Dock", nameof(Settings.DockAutoHide));
 
-        Page("Widgets", "", "Widgets sit on your desktop, under your windows. Drag one to move it, or drag its corner to resize it.");
-        Section("Look");
+        SubPage("App Rules", "Change the taskbar while a certain app is in front: hide it to give the app the whole screen, or switch to another theme. It goes back as soon as you switch to another app.");
+        AppRuleRows();
+
+        TabsPage(_widgetTabs, "Widgets", "", wrap: true);
+        SubPage("Look", "Widgets sit on your desktop, under your windows. Drag one to move it, or right-click it to resize it.");
         WidgetThemeRow();
         WidgetFontRow();
+        ColorRow(nameof(Settings.WidgetAccent), "Accent color", "The color of the bars, today's date, the timer and the lyrics glow. Theme default follows your accent color.", AccentSwatches);
         Choice<WidgetShape>("Widget shape", nameof(Settings.WidgetShape), "Theme uses the theme's corners. Leaf rounds two opposite corners; Bubble keeps one corner sharp, like a chat bubble.");
         Toggle("Auto contrast", nameof(Settings.WidgetAutoContrast), "Looks at the wallpaper behind each widget and switches the text to black or white when the theme's color would be hard to read. Updates when you move a widget or change the wallpaper.");
+        NumberRow("Text shadow", nameof(Settings.WidgetTextShadow), 1, n => n == 0 ? "Off" : n.ToString(), "A shadow under widget text and icons so they stay readable over a bright wallpaper. Higher is thicker; Off removes it.");
         Toggle("Lock position and size", nameof(Settings.LockWidgets), "Widgets can't be moved or resized. Also on each widget's right-click menu.");
-        Section("Your widgets");
+
+        SubPage("Clock");
         Toggle("Clock", nameof(Settings.ClockWidget), "Large time and date.");
-        Toggle("System monitor", nameof(Settings.SystemWidget), "CPU and memory use, updated every 2 seconds.");
+
+        SubPage("System");
+        Toggle("System monitor", nameof(Settings.SystemWidget), "CPU, memory and graphics card use, updated every 2 seconds.");
+        Toggle("Memory used and total", nameof(Settings.SystemMemoryDetail), "Shows how much memory is in use out of what the PC has, like 11.2 of 32 GB, instead of only a percentage.");
+        Toggle("Graphics card", nameof(Settings.SystemGpu), "Adds a GPU row. It shows the busiest part of your graphics card, the same way Task Manager does.");
+
+        SubPage("Media");
         Toggle("Media", nameof(Settings.MediaWidget), "What's playing, with play, pause and skip. Shows only while something plays.");
+        MediaSourceRow();
+        Choice<LyricsStyle>("Lyrics style", nameof(Settings.LyricsStyle), "Large makes the panel wider, with a big glowing line that fills in as it is sung and the lines around it fading out.");
+        Toggle("Visualizer", nameof(Settings.MediaVisualizer), "Animated bars under the media widget that move with what your PC plays. Only listens while music is playing.");
+        Choice<VisualizerStyle>("Visualizer look", nameof(Settings.VisualizerStyle), "Bars are glass capsules, Mirror grows from the middle, Wave is a smooth ribbon and Dots is a grid of lights.");
+
+        SubPage("Weather");
         Toggle("Weather", nameof(Settings.WeatherWidget), "Temperature, sky and today's high and low from Open-Meteo, updated every 30 minutes.");
         TextRow("Weather city", nameof(Settings.WeatherCity), "Type a city, like Amsterdam or New York. Only the city name is sent to Open-Meteo.");
         Choice<TemperatureUnit>("Temperature", nameof(Settings.WeatherUnit), "Automatic follows your Windows region: Fahrenheit in the US, Celsius almost everywhere else.");
+
+        SubPage("Calendar");
         Toggle("Calendar", nameof(Settings.CalendarWidget), "This month with today marked. Click the month name to jump back to today.");
+
+        SubPage("Notes");
         Toggle("Notes", nameof(Settings.NotesWidget), "A sticky note. Click it to type; it saves as you go.");
+
+        SubPage("Network");
         Toggle("Network speed", nameof(Settings.NetworkWidget), "Download and upload speed, updated every 2 seconds.");
+
+        SubPage("Battery");
         Toggle("Battery", nameof(Settings.BatteryWidget), "Charge level and time left.");
+
+        SubPage("Focus timer");
         Toggle("Focus timer", nameof(Settings.PomodoroWidget), "A Pomodoro timer: focus, then a short break, with a sound when each one ends.");
         NumberRow("Focus minutes", nameof(Settings.PomodoroMinutes), 5, m => $"{m} min");
         NumberRow("Break minutes", nameof(Settings.PomodoroBreakMinutes), 1, m => $"{m} min");
 
-        Page("Live wallpaper", "\uEA89", "A looping video behind your desktop icons. It plays muted unless you raise the volume, and pauses when a window covers the screen, when the PC is locked and in Extreme performance mode, so it uses almost nothing while you work.");
+        SubPage("Quick launch");
+        Toggle("Quick launch", nameof(Settings.QuickLaunchWidget), "A grid of your favourite apps. Click + or drop apps onto it to add them; right-click an icon to remove it.");
+        TextRow("Title", nameof(Settings.QuickLaunchTitle), "The heading above the icons. Leave it empty to hide it.");
+        Toggle("Show the + button", nameof(Settings.QuickLaunchAdd), "Turn off to hide the + once your apps are set. You can still drop apps onto the widget.");
+
+        SubPage("To-do");
+        Toggle("To-do list", nameof(Settings.TodoWidget), "Tasks you can tick off. Type one and press Enter; it saves as you go.");
+
+        SubPage("Volume");
+        Toggle("Volume mixer", nameof(Settings.VolumeWidget), "Master volume, a switch between your speakers and headphones, and a volume slider for each app that is making sound.");
+
+        Page("Wallpaper+", "\uEA89", "A looping video behind your desktop icons. It plays muted unless you raise the volume, and pauses when a window covers the screen, when the PC is locked and in Extreme performance mode, so it uses almost nothing while you work.");
         FileRow(System.Windows.Forms.Screen.AllScreens.Length > 1 ? "Video (main display)" : "Video", nameof(Settings.LiveWallpaper), Wallpaper.LiveWallpaper.Filter, path => File.Exists(path) ? path : null,
             "That file can't be found.",
             "MP4 (H.264 or HEVC) at your screen's resolution, 30 fps, is lightest. The file stays where it is. Clear goes back to your normal wallpaper.");
@@ -215,17 +292,35 @@ public sealed partial class SettingsWindow : Window
         Choice<Wallpaper.VideoFlip>("Flip", nameof(Settings.LiveWallpaperFlip), "Mirror the video sideways, upside down or both.");
         NumberRow("Speed", nameof(Settings.LiveWallpaperSpeed), 5, v => $"{v}%", "100% is normal speed. Lower is slow motion.");
         NumberRow("Volume", nameof(Settings.LiveWallpaperVolume), 5, v => v == 0 ? "Muted" : $"{v}%", "Sound from the video. 0 keeps it muted. It pauses with the video.");
+        NumberRow("Brightness", nameof(Settings.LiveWallpaperBrightness), 5, v => v > 0 ? $"+{v}%" : $"{v}%", "Makes the video lighter or darker. 0% is the original.");
+        NumberRow("Contrast", nameof(Settings.LiveWallpaperContrast), 5, v => $"{v}%", "Pushes lights and darks apart. 100% is the original, lower is flatter.");
         NumberRow("Saturation", nameof(Settings.LiveWallpaperSaturation), 5, v => $"{v}%", "0% is black and white, 100% is the original colour.");
         NumberRow("Vibrance", nameof(Settings.LiveWallpaperVibrance), 5, v => $"{v}%", "Boosts dull colours more than strong ones. Negative mutes them.");
         Toggle("Pause when a window covers the screen", nameof(Settings.LiveWallpaperPauseCovered), "A maximized or fullscreen window pauses it. Off keeps it playing all the time.");
+
+        Page("Explorer+ (Beta)", "\uEAAD", "Options for the Desktop+ file explorer, which opens from the Start menu. They don't change the taskbar.");
+        Toggle("Enable Explorer+ (Beta)", nameof(Settings.ExplorerEnabled), "Still in testing and may have bugs. Off opens Windows Explorer instead and puts folder opening back.");
+        Section("Opening");
+        Choice<ExplorerStart>("Start in", nameof(Settings.ExplorerStart), "Where a new Explorer window opens.");
+        Toggle("Show hidden files", nameof(Settings.ExplorerShowHidden), "Also the checkbox at the bottom of the window.");
+        Toggle("Open folders with Explorer+", nameof(Settings.ExplorerDefault), "Folders and drives open here instead of Windows Explorer. Off puts it back. Win+E is unchanged.");
+        Section("Look");
+        ThemeRow("Theme", nameof(Settings.ExplorerTheme), "Give Explorer+ its own theme, separate from the taskbar.");
+        Choice<ExplorerRows>("Row height", nameof(Settings.ExplorerRows), "Compact fits more files on screen.");
+        Toggle("Sidebar", nameof(Settings.ExplorerSidebar), "Quick access folders and drives on the left.");
+        Toggle("Glass title bar", nameof(Settings.ExplorerGlass), "Glass behind the title bar and toolbar on glass themes. Off keeps it flat.");
+        Section("Columns");
+        Toggle("Date modified", nameof(Settings.ExplorerShowDate));
+        Toggle("Type", nameof(Settings.ExplorerShowType));
+        Toggle("Size", nameof(Settings.ExplorerShowSize));
+
+        Page("QoL Features", "\uEB4D", "Small tools from the same maker. They run on their own, outside Desktop+, so one crashing never takes the bar down.");
+        CompanionRows();
 
         Page("Performance", "", "Turn off effects to save power. Fullscreen games and videos always get Extreme.");
         Choice<PerformanceMode>("Plugged in", nameof(Settings.PerformancePluggedIn), "Minimal stops animations. Extreme also pauses glass and widget updates.");
         Choice<PerformanceMode>("On battery", nameof(Settings.PerformanceOnBattery));
         Choice<PerformanceMode>("With energy saver on", nameof(Settings.PerformanceOnSaver));
-
-        Page("App rules", "\uEFE6", "Change the taskbar while a certain app is in front: hide it to give the app the whole screen, or switch to another theme. It goes back as soon as you switch to another app.");
-        AppRuleRows();
 
         Page("General", "");
         Toggle("Start Desktop+ when I sign in", nameof(Settings.RunAtStartup),
@@ -284,7 +379,7 @@ public sealed partial class SettingsWindow : Window
 
     private FrameworkElement SearchBox()
     {
-        var box = new TextBox { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 0, 10, 0), BorderThickness = new Thickness(1), FontSize = 13 };
+        var box = new TextBox { Height = 32, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(32, 0, 10, 0), BorderThickness = new Thickness(1), FontSize = 13 };
         box.SetResourceReference(ForegroundProperty, "Foreground");
         AutomationProperties.SetName(box, "Search settings");
 
@@ -308,23 +403,26 @@ public sealed partial class SettingsWindow : Window
         foreach (ListBoxItem item in _nav.Items)
         {
             bool any = false;
-            foreach (Border box in ((StackPanel)item.Tag).Children.OfType<Border>().Where(b => b.Tag is nameof(Group)))
+            foreach (StackPanel page in Groups.FirstOrDefault(g => g.Root == item.Tag)?.Pages ?? (IEnumerable<StackPanel>)[(StackPanel)item.Tag])
             {
-                bool shown = false;
-                foreach (Card card in CardsIn(box))
+                foreach (Border box in page.Children.OfType<Border>().Where(b => b.Tag is nameof(Group)))
                 {
-                    bool hit = words.All(card.SearchText.Contains);
-                    card.Visibility = hit ? Visibility.Visible : Visibility.Collapsed;
-                    shown |= hit;
+                    bool shown = false;
+                    foreach (Card card in CardsIn(box))
+                    {
+                        bool hit = words.All(card.SearchText.Contains);
+                        card.Visibility = hit ? Visibility.Visible : Visibility.Collapsed;
+                        shown |= hit;
+                    }
+
+                    box.Visibility = shown || words.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    any |= shown;
                 }
 
-                box.Visibility = shown || words.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-                any |= shown;
-            }
-
-            foreach (TextBlock heading in ((StackPanel)item.Tag).Children.OfType<TextBlock>().Where(h => h.Tag is nameof(Section)))
-            {
-                heading.Visibility = words.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                foreach (TextBlock heading in page.Children.OfType<TextBlock>().Where(h => h.Tag is nameof(Section)))
+                {
+                    heading.Visibility = words.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                }
             }
 
             item.Visibility = any || words.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -334,6 +432,8 @@ public sealed partial class SettingsWindow : Window
             }
         }
 
+        ShowAllSubPages(words.Length > 0);
+
         if (_nav.SelectedItem is ListBoxItem { Visibility: not Visibility.Visible } && first != null)
         {
             _nav.SelectedItem = first;
@@ -342,51 +442,123 @@ public sealed partial class SettingsWindow : Window
 
     private void Page(string title, string glyph, string? description = null)
     {
+        NewPage(title, description);
+        _nav.Items.Add(NavEntry(title, glyph, _pageRoot));
+    }
+
+    // One nav entry whose sub tabs are pages that only show inside it.
+    private void TabsPage(TabGroup group, string title, string glyph, bool wrap = false)
+    {
+        _group = group;
+        group.Wrap = wrap;
+        group.Root.Children.Add(group.Body);
+        group.Tabs.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "SegmentStyle");
+        if (wrap)
+        {
+            group.Tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        }
+        else
+        {
+            group.Tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.UniformGrid)));
+            group.Tabs.ItemsPanel.VisualTree.SetValue(System.Windows.Controls.Primitives.UniformGrid.RowsProperty, 1);
+        }
+
+        ScrollViewer.SetHorizontalScrollBarVisibility(group.Tabs, ScrollBarVisibility.Disabled);
+        group.Tabs.SelectionChanged += (_, _) =>
+        {
+            if (group.All == null && group.Tabs.SelectedItem is ListBoxItem { Tag: StackPanel page })
+            {
+                group.Body.Content = page;
+            }
+        };
+        _nav.Items.Add(NavEntry(title, glyph, group.Root));
+    }
+
+    private void SubPage(string title, string? description = null)
+    {
+        NewPage($"{_group.Prefix} {title}", description);
+        _group.Pages.Add(_pageRoot);
+        _group.Tabs.Items.Add(new ListBoxItem { Content = _group.Wrap ? new TextBlock { Text = title, Margin = new Thickness(11, 0, 11, 0) } : title, Tag = _pageRoot });
+    }
+
+    // While searching, every sub tab shows at once so a match is never hidden behind another tab.
+    private void ShowAllSubPages(bool on)
+    {
+        foreach (TabGroup g in Groups)
+        {
+            if (on && g.All == null)
+            {
+                g.Body.Content = null;
+                g.All = new StackPanel();
+                foreach (StackPanel page in g.Pages)
+                {
+                    g.All.Children.Add(page);
+                }
+
+                g.Body.Content = g.All;
+                g.Host.Visibility = Visibility.Collapsed;
+            }
+            else if (!on && g.All != null)
+            {
+                g.Body.Content = null;
+                g.All.Children.Clear();
+                g.All = null;
+                g.Host.Visibility = _nav.SelectedItem is ListBoxItem { Tag: StackPanel page } && page == g.Root ? Visibility.Visible : Visibility.Collapsed;
+                g.Body.Content = (g.Tabs.SelectedItem as ListBoxItem)?.Tag;
+            }
+        }
+    }
+
+    private void NewPage(string title, string? description)
+    {
         _pageTitle = title;
-        _pageRoot = new StackPanel { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var heading = new TextBlock { Text = title, FontSize = 28, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, description == null ? 20 : 6) };
-        heading.SetResourceReference(FontFamilyProperty, "SettingsDisplayFont");
-        _pageRoot.Children.Add(heading);
+        _pageRoot = new StackPanel { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Stretch };
         if (description != null)
         {
-            var intro = Subtle(description, new Thickness(0, 0, 0, 20));
-            intro.FontSize = 13;
-            intro.MaxWidth = 600;
+            var intro = Subtle(description, new Thickness(2, 0, 0, 14));
+            intro.Tag = nameof(Section); // hidden while searching, like section headings
+            intro.MaxWidth = 620;
             intro.HorizontalAlignment = HorizontalAlignment.Left;
             _pageRoot.Children.Add(intro);
         }
 
         Group();
-        var tile = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 12, 0) };
-        tile.SetResourceReference(BackgroundProperty, "SettingsTile");
-        var icon = new TextBlock { Text = glyph, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    private static ListBoxItem NavEntry(string title, string glyph, StackPanel page)
+    {
+        var icon = new TextBlock { Text = glyph, FontSize = 16, Width = 22, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(FontFamilyProperty, "GlyphFont");
-        tile.Child = icon;
-        var entry = new StackPanel { Orientation = Orientation.Horizontal };
-        entry.Children.Add(tile);
-        entry.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
-        _nav.Items.Add(new ListBoxItem { Content = entry, Tag = _pageRoot });
+        var entry = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center } } };
+        return new ListBoxItem { Content = entry, Tag = page, Uid = title };
     }
 
     private void Group()
     {
         _rows = new StackPanel { Margin = new Thickness(0, -1, 0, 0) };
-        var box = new Border { Child = _rows, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8), Tag = nameof(Group) };
+        var box = new Border { Child = _rows, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8), Tag = nameof(Group) };
         box.SetResourceReference(BackgroundProperty, "SettingsRow");
         box.SetResourceReference(BorderBrushProperty, "SettingsHairline");
         _pageRoot.Children.Add(box);
     }
 
-    private void Section(string title)
+    private void Section(string title, string? note = null)
     {
         if (_rows.Children.Count == 0)
         {
             _pageRoot.Children.RemoveAt(_pageRoot.Children.Count - 1);
         }
 
-        var heading = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 16, 0, 8), Tag = nameof(Section) };
-        heading.SetResourceReference(TextBlock.ForegroundProperty, "SettingsContrast");
+        var heading = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 22, 0, note == null ? 8 : 3), Tag = nameof(Section) };
+        heading.SetResourceReference(TextBlock.ForegroundProperty, "SubtleForeground");
         _pageRoot.Children.Add(heading);
+        if (note != null)
+        {
+            TextBlock text = Subtle(note, new Thickness(4, 0, 0, 8));
+            text.Tag = nameof(Section);
+            _pageRoot.Children.Add(text);
+        }
+
         Group();
     }
 
@@ -437,6 +609,77 @@ public sealed partial class SettingsWindow : Window
         AddLabeled("Icon offset", row, "Moves the app icons along the bar, 10 px a step.");
     }
 
+    private void CompanionRows()
+    {
+        var refreshers = new List<Action>();
+        foreach (Companion app in CompanionApps.All)
+        {
+            var status = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "SubtleForeground");
+            var button = new Button { MinWidth = 84 };
+            button.SetResourceReference(StyleProperty, "SettingsButtonStyle");
+            AutomationProperties.SetName(button, app.Name);
+
+            void Refresh()
+            {
+                if (CompanionApps.IsRunning(app))
+                {
+                    (status.Text, button.Content, button.IsEnabled) = ("Running", "Stop", true);
+                }
+                else if (CompanionApps.FindExe(app) != null)
+                {
+                    (status.Text, button.Content, button.IsEnabled) = ("Installed", "Start", true);
+                }
+                else if (app.Repo == null)
+                {
+                    (status.Text, button.Content, button.IsEnabled) = ("Not released yet", "Install", false);
+                }
+                else
+                {
+                    (status.Text, button.Content, button.IsEnabled) = ("Not installed", "Install", true);
+                }
+            }
+
+            button.Click += async (_, _) =>
+            {
+                try
+                {
+                    if (CompanionApps.IsRunning(app))
+                    {
+                        if (!CompanionApps.Stop(app))
+                        {
+                            MessageBox.Show(this, $"{app.Name} runs as administrator, so Desktop+ can't close it. Use Exit in its tray menu.", "Desktop+", MessageBoxButton.OK, MessageBoxImage.Information);
+                        }
+                    }
+                    else if (CompanionApps.FindExe(app) is { } exe)
+                    {
+                        CompanionApps.Start(exe);
+                    }
+                    else if (MessageBox.Show(this, $"Download {app.Name} from {CompanionApps.SourceOf(app)} and run it?", "Install " + app.Name, MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                    {
+                        button.IsEnabled = false;
+                        button.Content = "Installing…";
+                        CompanionApps.Start(await CompanionApps.InstallAsync(app));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Installing {app.Name} failed", ex);
+                    MessageBox.Show(this, $"Couldn't install {app.Name}: {ex.Message}", "Desktop+", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+
+                await Task.Delay(700); // the tray app needs a moment to start or exit
+                Refresh();
+            };
+
+            refreshers.Add(Refresh);
+            Refresh();
+            AddLabeled(app.Name, new StackPanel { Orientation = Orientation.Horizontal, Children = { status, button } }, app.Blurb);
+        }
+
+        Activated += (_, _) => refreshers.ForEach(r => r());
+    }
+
     private void EngineRow()
     {
         var videos = Wallpaper.WallpaperEngine.Installed();
@@ -449,6 +692,14 @@ public sealed partial class SettingsWindow : Window
         combo.SetResourceReference(StyleProperty, "ComboStyle");
         void Show() => combo.SelectedItem = videos.FirstOrDefault(v => v.Path == Settings.Instance.LiveWallpaper);
         Show();
+        var refresh = new Button { Content = "Refresh", Margin = new Thickness(8, 0, 0, 0) };
+        refresh.SetResourceReference(StyleProperty, "SettingsButtonStyle");
+        refresh.Click += (_, _) =>
+        {
+            videos = Wallpaper.WallpaperEngine.Installed();
+            combo.ItemsSource = videos;
+            Show();
+        };
         Watch(nameof(Settings.LiveWallpaper), Show);
         combo.SelectionChanged += (_, _) =>
         {
@@ -458,7 +709,7 @@ public sealed partial class SettingsWindow : Window
             }
         };
         AutomationProperties.SetName(combo, "Wallpaper Engine");
-        AddLabeled("Wallpaper Engine", combo, $"Your installed video wallpapers ({videos.Count}). Scene and web wallpapers aren't listed because they aren't video files. The files stay in Steam.");
+        AddLabeled("Wallpaper Engine", new StackPanel { Orientation = Orientation.Horizontal, Children = { combo, refresh } }, $"Your installed video wallpapers. Refresh after subscribing to new ones. Scene and web wallpapers aren't listed because they aren't video files. The files stay in Steam.");
     }
 
     private void IconFileRow(string label, string property, string name) =>
@@ -567,10 +818,58 @@ public sealed partial class SettingsWindow : Window
         ("Plum", "#2A1240"), ("Forest", "#0F2A1E"), ("Wine", "#3A0F17"), ("Smoke", "#80000000"),
     ];
 
-    private void ColorRow(string property, string label, string description)
+    private static readonly (string Name, string Value)[] AccentSwatches =
+    [
+        ("Theme default", ""), ("Red", "#FF5C5C"), ("Orange", "#FF9F43"), ("Yellow", "#FFD93D"), ("Green", "#4ADE80"),
+        ("Cyan", "#22D3EE"), ("Blue", "#4C8DFF"), ("Violet", "#A78BFA"), ("Pink", "#F472B6"),
+    ];
+
+    private void MediaSourceRow()
+    {
+        var combo = new ComboBox { Width = 240 };
+        combo.SetResourceReference(StyleProperty, "ComboStyle");
+        var ids = new List<string>();
+        bool filling = false;
+        void Fill()
+        {
+            filling = true;
+            string chosen = Settings.Instance.MediaSource;
+            ids = [""];
+            var names = new List<string> { "Automatic" };
+            foreach (string id in Media.MediaSession.Instance.Sources())
+            {
+                ids.Add(id);
+                names.Add(Media.MediaSession.Friendly(id));
+            }
+
+            if (chosen.Length > 0 && !ids.Any(i => string.Equals(i, chosen, StringComparison.OrdinalIgnoreCase)))
+            {
+                ids.Add(chosen);
+                names.Add(Media.MediaSession.Friendly(chosen) + " (not playing)");
+            }
+
+            combo.ItemsSource = names;
+            combo.SelectedIndex = Math.Max(0, ids.FindIndex(i => string.Equals(i, chosen, StringComparison.OrdinalIgnoreCase)));
+            filling = false;
+        }
+
+        Fill();
+        combo.DropDownOpened += (_, _) => Fill(); // pick up apps that started playing since this page opened
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (!filling && combo.SelectedIndex >= 0 && combo.SelectedIndex < ids.Count)
+            {
+                Settings.Instance.MediaSource = ids[combo.SelectedIndex];
+            }
+        };
+        AutomationProperties.SetName(combo, "Media source");
+        AddLabeled("Media source", combo, "Which app the media widget and the tray media button follow. Automatic follows whatever Windows says is playing. A browser covers every site in it, YouTube included. Open the list while the app plays so it shows up.");
+    }
+
+    private void ColorRow(string property, string label, string description, (string Name, string Value)[]? swatches = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (name, value) in Swatches)
+        foreach (var (name, value) in swatches ?? Swatches)
         {
             var swatch = new Button { Width = 24, Height = 24, Margin = new Thickness(0, 0, 6, 0), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = name };
             var face = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) };
@@ -582,6 +881,7 @@ public sealed partial class SettingsWindow : Window
             row.Children.Add(swatch);
         }
 
+        row.Children.Add(WheelButton(row, property));
         var custom = new TextBox { Width = 96, Height = 28, Margin = new Thickness(6, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0, 8, 0), BorderThickness = new Thickness(1) };
         custom.SetResourceReference(ForegroundProperty, "Foreground");
         custom.SetBinding(TextBox.TextProperty, new Binding(property) { Source = Settings.Instance, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus });
@@ -596,6 +896,46 @@ public sealed partial class SettingsWindow : Window
         row.Children.Add(custom);
         AddLabeled(label, row, description);
     }
+
+    // A rainbow dot that opens a colour wheel, for people who would rather pick a shade than type a hex code.
+    private Button WheelButton(StackPanel row, string property)
+    {
+        var info = typeof(Settings).GetProperty(property)!;
+        var button = new Button { Width = 24, Height = 24, Margin = new Thickness(0, 0, 6, 0), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "Pick from a color wheel" };
+        button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+        var face = new Image { Source = ColorWheel.Disc(48, 1), Width = 24, Height = 24 };
+        RenderOptions.SetBitmapScalingMode(face, BitmapScalingMode.HighQuality);
+        button.Content = face;
+        AutomationProperties.SetName(button, "Color wheel");
+
+        var hex = new TextBlock { FontSize = 12, Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        hex.SetResourceReference(TextBlock.ForegroundProperty, "SubtleForeground");
+        var box = new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Margin = new Thickness(0, 6, 0, 0) };
+        box.SetResourceReference(BackgroundProperty, "SettingsBackground");
+        box.SetResourceReference(Border.BorderBrushProperty, "SettingsHairline");
+        var popup = new Popup { PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, Child = box };
+        row.Children.Add(popup);
+
+        button.Click += (_, _) =>
+        {
+            string? now = info.GetValue(Settings.Instance) as string;
+            Color start = Taskbar.ParseColor(now ?? "") ?? (TryFindResource("AccentBrush") is SolidColorBrush { Color: var accent } ? accent : Colors.White);
+            byte alpha = start.A;
+            var wheel = new ColorWheel(start);
+            hex.Text = ToHex(start);
+            wheel.Changed += color =>
+            {
+                Color shown = Color.FromArgb(alpha, color.R, color.G, color.B);
+                hex.Text = ToHex(shown);
+                info.SetValue(Settings.Instance, ToHex(shown));
+            };
+            box.Child = new StackPanel { Children = { wheel, hex } };
+            popup.IsOpen = true;
+        };
+        return button;
+    }
+
+    private static string ToHex(Color c) => c.A == 255 ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
 
     private void Watch(string property, Action changed)
     {
@@ -642,15 +982,17 @@ public sealed partial class SettingsWindow : Window
         AddLabeled(label, row, description);
     }
 
-    private void DockThemeRow()
+    private void ThemeRow(string label, string property, string note)
     {
         const string same = "Same as taskbar";
         var combo = new ComboBox { Width = 200 };
         combo.SetResourceReference(StyleProperty, "ComboStyle");
+        System.Reflection.PropertyInfo prop = typeof(Settings).GetProperty(property)!;
         void Fill()
         {
+            string current = (string)prop.GetValue(Settings.Instance)!;
             combo.ItemsSource = ThemeManager.Available().Prepend(same).ToList();
-            combo.SelectedItem = Settings.Instance.DockTheme.Length == 0 ? same : Settings.Instance.DockTheme;
+            combo.SelectedItem = current.Length == 0 ? same : current;
         }
 
         Fill();
@@ -659,10 +1001,10 @@ public sealed partial class SettingsWindow : Window
         {
             if (combo.SelectedItem is string name)
             {
-                Settings.Instance.DockTheme = name == same ? "" : name;
+                prop.SetValue(Settings.Instance, name == same ? "" : name);
             }
         };
-        AddLabeled("Dock theme", combo, "Give the Dock a different theme from the taskbar.");
+        AddLabeled(label, combo, note);
     }
 
     private static readonly Dictionary<DockItem, string> DockItemNames = new()
@@ -856,7 +1198,7 @@ public sealed partial class SettingsWindow : Window
     private Card AddLabeled(string label, FrameworkElement control, string? description = null, FrameworkElement? icon = null)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
-        text.Children.Add(new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = label, FontSize = 13.5, FontWeight = FontWeights.Medium, TextWrapping = TextWrapping.Wrap });
         if (description != null)
         {
             text.Children.Add(Subtle(description, new Thickness(0, 3, 0, 0)));
@@ -881,7 +1223,7 @@ public sealed partial class SettingsWindow : Window
 
     private static TextBlock Subtle(string text, Thickness margin)
     {
-        var block = new TextBlock { Text = text, FontSize = 12.5, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = margin };
+        var block = new TextBlock { Text = text, FontSize = 12, LineHeight = 17, TextWrapping = TextWrapping.Wrap, Margin = margin };
         block.SetResourceReference(TextBlock.ForegroundProperty, "SubtleForeground");
         return block;
     }
@@ -914,8 +1256,8 @@ public sealed partial class SettingsWindow : Window
         public Card()
         {
             Background = Brushes.Transparent;
-            Padding = new Thickness(16, 12, 14, 12);
-            MinHeight = 52;
+            Padding = new Thickness(16, 10, 14, 10);
+            MinHeight = 48;
         }
 
         // The group box clips the first row's line, so only lines between rows show.

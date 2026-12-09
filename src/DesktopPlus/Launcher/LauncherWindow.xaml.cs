@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using DesktopPlus.Bar;
 using DesktopPlus.Config;
+using DesktopPlus.Glass;
 using DesktopPlus.Tasks;
 using ManagedShell.AppBar;
 using ManagedShell.Common.Helpers;
@@ -21,11 +22,33 @@ public sealed record LauncherApp(string Name, string LaunchPath, ShellItem? Item
 
 public partial class LauncherWindow : Window
 {
+    // Transparent margin around the card, for the shadow and the glass halo (matches the XAML).
+    private const double Gutter = 32;
+
+    private readonly WindowGlass _glass;
+
     public LauncherWindow()
     {
         InitializeComponent();
-        UserName.Text = Environment.UserName;
-        SourceInitialized += (_, _) => Dwm.RoundCorners(new WindowInteropHelper(this).Handle);
+        UserName.Text = HeaderName.Text = Environment.UserName;
+        _glass = new WindowGlass(this, Glass);
+        LocationChanged += (_, _) => _glass.Update(IsVisible);
+        IsVisibleChanged += (_, _) => _glass.Update(IsVisible);
+        Closed += (_, _) => _glass.Dispose();
+    }
+
+    // Themes opt in with PopupGlassBackground (glass), PopupSheen / PopupInnerBorder (Aero gloss, also used by the Explorer),
+    // and LauncherHeaderBackground / LauncherFooterBackground / LauncherHeaderRule (XP-style header and footer).
+    private void ApplyTheme()
+    {
+        double radius = TryFindResource("PopupCornerRadius") is CornerRadius corner ? corner.TopLeft : 8;
+        bool glass = _glass.Apply(radius, TryFindResource("PopupGlassBackground") != null);
+        Card.SetResourceReference(Border.BackgroundProperty, glass ? "PopupGlassBackground" : "PopupBackground");
+        Shadow.Visibility = glass ? Visibility.Collapsed : Visibility.Visible;
+
+        bool header = TryFindResource("LauncherHeaderBackground") != null;
+        Header.Visibility = header ? Visibility.Visible : Visibility.Collapsed;
+        FooterUser.Visibility = header ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public void ShowFor(Taskbar bar)
@@ -38,9 +61,11 @@ public partial class LauncherWindow : Window
         Query.Text = "";
         ShowHome();
         Scroller.ScrollToTop();
+        ApplyTheme();
 
         Show();
         Place(bar);
+        _glass.Update(true);
         AppIndex.BringToForeground(this);
         Query.Focus();
 
@@ -74,7 +99,7 @@ public partial class LauncherWindow : Window
 
         var screen = bar.Screen.Bounds;
         var edge = bar.WindowRect;
-        int w = (int)(ActualWidth * scale), h = (int)(ActualHeight * scale), gap = (int)(12 * scale);
+        int w = (int)(ActualWidth * scale), h = (int)(ActualHeight * scale), gap = (int)(12 * scale) - (int)(Gutter * scale);
         bool centered = Settings.Instance.Alignment == TaskAlignment.Center;
 
         int x = centered ? screen.Left + (screen.Width - w) / 2 : screen.Left + gap;
@@ -186,7 +211,7 @@ public partial class LauncherWindow : Window
     private void Explorer_Click(object sender, RoutedEventArgs e)
     {
         Hide();
-        Apps.Launch("explorer.exe");
+        Explorer.ExplorerWindow.Open();
     }
 
     private void SettingsApp_Click(object sender, RoutedEventArgs e)

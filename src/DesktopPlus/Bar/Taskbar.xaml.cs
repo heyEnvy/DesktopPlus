@@ -6,7 +6,6 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using Microsoft.Win32;
-using DesktopPlus.Launcher;
 using DesktopPlus.Media;
 using DesktopPlus.Config;
 using DesktopPlus.Glass;
@@ -122,6 +121,7 @@ public partial class Taskbar : AppBarWindow
             }
         };
 
+        ContextMenuOpening += (_, _) => FillQolMenu();
         StartButton.ContextMenuOpening += (_, e) =>
         {
             e.Handled = true;
@@ -824,6 +824,99 @@ public partial class Taskbar : AppBarWindow
         ShellIcons.StyleStart(StartLogo, forced ? icon : Settings.Instance.StartIcon);
     }
 
+    // Reordering follows the cursor over the (stable) list, not the buttons, which are recreated on every move.
+    private void TaskItems_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(TaskButton.PinFormat) is not TaskButtonModel from)
+        {
+            return;
+        }
+
+        e.Effects = DragDropEffects.Move;
+        e.Handled = true;
+
+        bool vertical = Orientation == Orientation.Vertical;
+        Point m = e.GetPosition(TaskItems);
+        TaskButtonModel? to = null;
+        double best = double.MaxValue;
+        for (int i = 0; i < TaskItems.Items.Count; i++)
+        {
+            if (TaskItems.Items[i] is TaskButtonModel model && model.IsPinned == from.IsPinned &&
+                TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is ContentPresenter p)
+            {
+                Point center = p.TranslatePoint(new Point(p.ActualWidth / 2, p.ActualHeight / 2), TaskItems);
+                double distance = Math.Abs(vertical ? m.Y - center.Y : m.X - center.X);
+                if (distance < best)
+                {
+                    best = distance;
+                    to = model;
+                }
+            }
+        }
+
+        if (to != null)
+        {
+            var before = SlotOffsets();
+            if (Tasks.Move(from, to))
+            {
+                SlideAfterLayout(before);
+            }
+        }
+    }
+
+    private Dictionary<object, double> SlotOffsets()
+    {
+        bool vertical = Orientation == Orientation.Vertical;
+        var offsets = new Dictionary<object, double>();
+        for (int i = 0; i < TaskItems.Items.Count; i++)
+        {
+            if (TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is ContentPresenter p)
+            {
+                Vector o = System.Windows.Media.VisualTreeHelper.GetOffset(p);
+                offsets[TaskItems.Items[i]] = vertical ? o.Y : o.X;
+            }
+        }
+
+        return offsets;
+    }
+
+    // Once the move has been laid out, each button that changed place slides from where it was.
+    private void SlideAfterLayout(Dictionary<object, double> before)
+    {
+        void OnLayout(object? s, EventArgs e)
+        {
+            var after = SlotOffsets();
+            if (!after.Any(a => before.TryGetValue(a.Key, out double old) && Math.Abs(old - a.Value) > 0.5))
+            {
+                return;
+            }
+
+            TaskItems.LayoutUpdated -= OnLayout;
+            if (!Performance.Animations)
+            {
+                return;
+            }
+
+            bool vertical = Orientation == Orientation.Vertical;
+            for (int i = 0; i < TaskItems.Items.Count; i++)
+            {
+                if (TaskItems.ItemContainerGenerator.ContainerFromIndex(i) is ContentPresenter p &&
+                    before.TryGetValue(TaskItems.Items[i], out double old) && after[TaskItems.Items[i]] is double now && Math.Abs(old - now) > 0.5)
+                {
+                    var slide = new System.Windows.Media.TranslateTransform();
+                    p.RenderTransform = slide;
+                    slide.BeginAnimation(vertical ? System.Windows.Media.TranslateTransform.YProperty : System.Windows.Media.TranslateTransform.XProperty,
+                        new System.Windows.Media.Animation.DoubleAnimation(old - now, 0, TimeSpan.FromMilliseconds(150))
+                        {
+                            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                        });
+                }
+            }
+        }
+
+        TaskItems.LayoutUpdated += OnLayout;
+    }
+
     private int _magnified = -1;
 
     private void Magnify(Point? mouse)
@@ -1080,6 +1173,40 @@ public partial class Taskbar : AppBarWindow
     }
 
     private void TaskManager_Click(object sender, RoutedEventArgs e) => ShellHelper.StartTaskManager();
+
+    // Hovering an app lists its tray options; each runs the app's own command. Not running: start it. Not installed: open the QoL page.
+    private void FillQolMenu()
+    {
+        QolMenu.Items.Clear();
+        foreach (Companion app in CompanionApps.All)
+        {
+            var item = new MenuItem { Header = app.Name };
+            if (CompanionApps.IsRunning(app))
+            {
+                item.IsChecked = true;
+                foreach (TrayEntry entry in app.Menu)
+                {
+                    var sub = new MenuItem { Header = entry.Display, IsChecked = entry.Display == "Start with Windows" && CompanionApps.StartsWithWindows(app) };
+                    sub.Click += async (_, _) => await CompanionApps.ChooseTrayItemAsync(app, entry);
+                    item.Items.Add(sub);
+                }
+            }
+            else if (CompanionApps.FindExe(app) is { } exe)
+            {
+                var start = new MenuItem { Header = "Start " + app.Name };
+                start.Click += (_, _) => CompanionApps.Start(exe);
+                item.Items.Add(start);
+            }
+            else
+            {
+                var install = new MenuItem { Header = "Not installed. Open QoL Features…" };
+                install.Click += (_, _) => SettingsWindow.Open();
+                item.Items.Add(install);
+            }
+
+            QolMenu.Items.Add(item);
+        }
+    }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsWindow.Open();
 

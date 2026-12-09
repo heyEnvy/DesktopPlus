@@ -18,6 +18,8 @@ public sealed class TaskListModel : IDisposable
     private readonly Settings _settings = Settings.Instance;
     private List<TaskButtonModel> _ordered = new();
     private bool _rebuildQueued;
+    private long _lastMove;
+    private readonly List<string> _runOrder = new(); // session-only order of the unpinned (running) buttons
 
     public TaskListModel(ShellManager shell, AppBarScreen screen, Func<IntPtr, bool> isKnownMonitor)
     {
@@ -92,6 +94,40 @@ public sealed class TaskListModel : IDisposable
         return window.HMonitor == _screen.HMonitor;
     }
 
+    /// <summary>Moves a button to another button's place. Pinned buttons order the pins, running ones a session-only list; the two never mix.</summary>
+    public bool Move(TaskButtonModel from, TaskButtonModel to)
+    {
+        // The layout lags a move; swapping again before it settles would undo it or cascade.
+        if (from == to || from.IsPinned != to.IsPinned || Environment.TickCount64 - _lastMove < 200)
+        {
+            return false;
+        }
+
+        if (from.IsPinned)
+        {
+            int a = _settings.Pinned.IndexOf(from.PinPath!), b = _settings.Pinned.IndexOf(to.PinPath!);
+            if (a < 0 || b < 0)
+            {
+                return false;
+            }
+
+            _settings.Pinned.Move(a, b);
+        }
+        else if (_runOrder.IndexOf(from.Key) is >= 0 and int i && _runOrder.IndexOf(to.Key) is >= 0 and int j)
+        {
+            _runOrder.RemoveAt(i);
+            _runOrder.Insert(j, from.Key);
+            QueueRebuild();
+        }
+        else
+        {
+            return false;
+        }
+
+        _lastMove = Environment.TickCount64;
+        return true;
+    }
+
     private void Windows_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRebuild();
 
     private void Pinned_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRebuild();
@@ -159,6 +195,14 @@ public sealed class TaskListModel : IDisposable
             _models.Remove(gone);
         }
 
+        _runOrder.RemoveAll(k => !_models.ContainsKey(k));
+        var running = ordered.Where(m => !m.IsPinned).ToList();
+        foreach (TaskButtonModel m in running.Where(m => !_runOrder.Contains(m.Key)))
+        {
+            _runOrder.Add(m.Key);
+        }
+
+        ordered = ordered.Where(m => m.IsPinned).Concat(running.OrderBy(m => _runOrder.IndexOf(m.Key))).ToList();
         _ordered = ordered;
 
         int visibleCount = CountThatFits(ordered);

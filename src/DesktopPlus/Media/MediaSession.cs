@@ -27,6 +27,8 @@ public sealed class MediaSession : INotifyPropertyChanged
     public string Title { get; private set; } = "";
     public string Artist { get; private set; } = "";
     public ImageSource? Art { get; private set; }
+    public bool CanShowLyrics { get; private set; }
+    public double Seconds { get; private set; }
     public string PlayGlyph => IsPlaying ? "" : "";
 
     public async void Start()
@@ -40,8 +42,16 @@ public sealed class MediaSession : INotifyPropertyChanged
         try
         {
             _manager = await SessionManager.RequestAsync();
-            _manager.CurrentSessionChanged += (_, _) => _ui.BeginInvoke(() => Attach(_manager.GetCurrentSession()));
-            Attach(_manager.GetCurrentSession());
+            _manager.CurrentSessionChanged += (_, _) => _ui.BeginInvoke(Reattach);
+            _manager.SessionsChanged += (_, _) => _ui.BeginInvoke(Reattach);
+            Config.Settings.Instance.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Config.Settings.MediaSource))
+                {
+                    _ui.BeginInvoke(Reattach);
+                }
+            };
+            Reattach();
         }
         catch (Exception ex)
         {
@@ -50,6 +60,30 @@ public sealed class MediaSession : INotifyPropertyChanged
         finally
         {
             _starting = false;
+        }
+    }
+
+    // Lyrics only for apps that are music players; a browser tab or video player isn't asked for lyrics.
+    private static readonly string[] MusicPlayers =
+        ["spotify", "applemusic", "itunes", "tidal", "deezer", "amazonmusic", "musicbee", "foobar", "aimp", "winamp", "zunemusic", "media.player", "youtubemusic", "pulsar", "strawberry", "qobuz", "yandexmusic", "vlc"];
+
+    /// <summary>Where the playing track is now. Players report it only now and then, so add the time since their last report.</summary>
+    public TimeSpan Position()
+    {
+        if (_session is not { } session)
+        {
+            return TimeSpan.Zero;
+        }
+
+        try
+        {
+            var timeline = session.GetTimelineProperties();
+            TimeSpan position = timeline.Position + (IsPlaying ? DateTimeOffset.Now - timeline.LastUpdatedTime : TimeSpan.Zero);
+            return position < TimeSpan.Zero ? TimeSpan.Zero : position;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return TimeSpan.Zero;
         }
     }
 
@@ -74,6 +108,46 @@ public sealed class MediaSession : INotifyPropertyChanged
         {
             Log.Error("Media command failed", ex);
         }
+    }
+
+    /// <summary>The app chosen in settings, or what Windows calls the current session when none is chosen.</summary>
+    private void Reattach()
+    {
+        string wanted = Config.Settings.Instance.MediaSource;
+        Session? pick = wanted.Length == 0
+            ? _manager?.GetCurrentSession()
+            : _manager?.GetSessions().FirstOrDefault(s => string.Equals(s.SourceAppUserModelId, wanted, StringComparison.OrdinalIgnoreCase));
+        if (pick != null && _session != null && pick.SourceAppUserModelId == _session.SourceAppUserModelId)
+        {
+            return;
+        }
+
+        Attach(pick);
+    }
+
+    /// <summary>The apps that have a media session right now.</summary>
+    public IReadOnlyList<string> Sources() =>
+        _manager == null ? [] : [.. _manager.GetSessions().Select(s => s.SourceAppUserModelId).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private static readonly Dictionary<string, string> KnownApps = new(StringComparer.OrdinalIgnoreCase) { ["308046B0AF4A39CB"] = "Firefox" };
+
+    public static string Friendly(string id)
+    {
+        if (KnownApps.TryGetValue(id, out string? known))
+        {
+            return known;
+        }
+
+        string name = id.Split('!')[0]; // a Store app is Package_hash!App
+        int underscore = name.IndexOf('_');
+        name = (underscore > 0 ? name[..underscore] : name).Split('\\').Last();
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[..^4];
+        }
+
+        name = name[(name.LastIndexOf('.') + 1)..];
+        return name.Length == 0 ? id : char.ToUpperInvariant(name[0]) + name[1..];
     }
 
     private void Attach(Session? session)
@@ -102,6 +176,7 @@ public sealed class MediaSession : INotifyPropertyChanged
         Session? session = _session;
         if (session == null)
         {
+            CanShowLyrics = false;
             Publish(false, false, "", "", null);
             return;
         }
@@ -116,6 +191,9 @@ public sealed class MediaSession : INotifyPropertyChanged
                 return;
             }
 
+            string source = session.SourceAppUserModelId.ToLowerInvariant();
+            CanShowLyrics = MusicPlayers.Any(source.Contains);
+            Seconds = session.GetTimelineProperties().EndTime.TotalSeconds;
             Publish(true, info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
                 props.Title ?? "", props.Artist ?? "", art);
         }
@@ -155,7 +233,7 @@ public sealed class MediaSession : INotifyPropertyChanged
         Title = title;
         Artist = artist;
         Art = art;
-        foreach (string name in (string[])[nameof(HasSession), nameof(IsPlaying), nameof(Title), nameof(Artist), nameof(Art), nameof(PlayGlyph)])
+        foreach (string name in (string[])[nameof(HasSession), nameof(IsPlaying), nameof(Title), nameof(Artist), nameof(Art), nameof(PlayGlyph), nameof(CanShowLyrics)])
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

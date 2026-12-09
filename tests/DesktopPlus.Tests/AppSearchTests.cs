@@ -7,7 +7,7 @@ public class AppSearchTests
     private static readonly string[] Apps =
         ["Visual Studio Code", "Calculator", "Discord", "Riot Client", "League of Legends", "Notepad", "Steam", "Code Writer"];
 
-    private static IReadOnlyList<string> Search(string q) => AppSearch.Rank(Apps, a => a, q);
+    private static IReadOnlyList<string> Search(string q) => AppSearch.Rank(Apps, a => a, _ => [], q);
 
     [Fact]
     public void Empty_query_keeps_everything_in_order() => Assert.Equal(Apps, Search("  "));

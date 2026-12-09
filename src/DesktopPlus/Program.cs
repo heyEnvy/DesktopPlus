@@ -1,3 +1,4 @@
+using DesktopPlus.Config;
 using DesktopPlus.Safety;
 
 namespace DesktopPlus;
@@ -5,6 +6,8 @@ namespace DesktopPlus;
 internal static class Program
 {
     private static Mutex? _instanceMutex;
+
+    public static string? PendingExplore { get; private set; }
 
     [STAThread]
     public static int Main(string[] args)
@@ -15,10 +18,13 @@ internal static class Program
         }
 
         _instanceMutex = new Mutex(true, "DesktopPlus.SingleInstance", out bool isFirst);
+        string? explore = ExplorerDefault.PathFrom(args);
         if (!isFirst)
         {
-            return 1;
+            return explore != null && ExplorerLink.Send(explore) ? 0 : 1;
         }
+
+        PendingExplore = explore;
         WaitForExplorer();
 
         if (!TaskbarGuard.ConsumeKeepHidden())

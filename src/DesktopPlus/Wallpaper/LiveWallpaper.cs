@@ -336,7 +336,7 @@ internal static class LiveWallpaper
     }
 
     private const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPSIBLINGS = 0x04000000, WS_CLIPCHILDREN = 0x02000000;
-    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
     private const uint SMTO_NORMAL = 0;
     private const int WS_EX_LAYERED = 0x80000;
     private const uint LWA_ALPHA = 0x2;

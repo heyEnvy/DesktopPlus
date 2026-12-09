@@ -35,4 +35,19 @@
     <SolidColorBrush x:Key="ButtonActiveBackground" Color="#40A0C8F0" />
     <SolidColorBrush x:Key="PopupBackground" Color="#F0101214" />
     <CornerRadius x:Key="PopupCornerRadius">6</CornerRadius>
+
+    <!-- Start menu: glass body, Aero gloss streak and light inner rim. -->
+    <LinearGradientBrush x:Key="PopupGlassBackground" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#B0303438" />
+        <GradientStop Offset="0.5" Color="#C8161A1D" />
+        <GradientStop Offset="1" Color="#D8080A0B" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PopupSheen" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#38FFFFFF" />
+        <GradientStop Offset="0.28" Color="#14FFFFFF" />
+        <GradientStop Offset="0.29" Color="#00FFFFFF" />
+        <GradientStop Offset="1" Color="#00FFFFFF" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PopupInnerBorder" Color="#55FFFFFF" />
+    <SolidColorBrush x:Key="SearchBoxBackground" Color="#40000000" />
 </ResourceDictionary>

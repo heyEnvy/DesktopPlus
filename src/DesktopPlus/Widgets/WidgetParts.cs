@@ -84,4 +84,23 @@ internal static class WidgetParts
         track.SetResourceReference(Border.BackgroundProperty, "WidgetTrack");
         return track;
     }
+
+    /// <summary>A button that is only its content: an icon, a tick circle, a small glyph.</summary>
+    public static Button Plain(UIElement content, Action click, string? tip = null)
+    {
+        // Transparent areas are not clickable in WPF unless something paints them.
+        var hit = new FrameworkElementFactory(typeof(Border));
+        hit.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+        hit.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var button = new Button
+        {
+            Content = content,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Focusable = false,
+            ToolTip = tip,
+            Template = new ControlTemplate(typeof(Button)) { VisualTree = hit },
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
 }

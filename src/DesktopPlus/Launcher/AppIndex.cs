@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Interop;
 using DesktopPlus.Bar;
 using DesktopPlus.Input;
-using DesktopPlus.Tasks;
 using ManagedShell.ShellFolders;
 using static ManagedShell.Interop.NativeMethods;
 

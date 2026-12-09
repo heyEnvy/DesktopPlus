@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopPlus.Config;
 using DesktopPlus.Media;
@@ -16,6 +15,10 @@ internal static class WidgetManager
     private static TextBlock? _time, _date, _cpu, _ram;
     private static Border? _cpuBar, _ramBar;
     private static SystemStats _cpuSampler = new();
+    private static readonly GpuStats Gpu = new();
+    private static StackPanel? _systemPanel;
+    private static TextBlock? _gpuText;
+    private static Border? _gpuBar;
 
     public static void Start()
     {
@@ -25,16 +28,22 @@ internal static class WidgetManager
         {
             if (e.PropertyName is nameof(Settings.ClockWidget) or nameof(Settings.SystemWidget) or nameof(Settings.MediaWidget)
                 or nameof(Settings.WeatherWidget) or nameof(Settings.CalendarWidget) or nameof(Settings.NotesWidget)
-                or nameof(Settings.NetworkWidget) or nameof(Settings.BatteryWidget) or nameof(Settings.PomodoroWidget))
+                or nameof(Settings.NetworkWidget) or nameof(Settings.BatteryWidget) or nameof(Settings.PomodoroWidget)
+                or nameof(Settings.QuickLaunchWidget) or nameof(Settings.TodoWidget) or nameof(Settings.VolumeWidget))
             {
                 Sync();
+            }
+            else if (e.PropertyName is nameof(Settings.SystemMemoryDetail) or nameof(Settings.SystemGpu) && _systemPanel != null)
+            {
+                BuildSystemRows();
+                UpdateSystem();
             }
             else if (e.PropertyName is nameof(Settings.WeatherCity) or nameof(Settings.WeatherUnit) && Open.TryGetValue("weather", out DesktopWidget? weather))
             {
                 ((WeatherWidget)weather.Body).Refresh();
             }
             else if (e.PropertyName is nameof(Settings.WidgetTheme) or nameof(Settings.LockWidgets) or nameof(Settings.WidgetFont)
-                     or nameof(Settings.WidgetShape) or nameof(Settings.WidgetAutoContrast)
+                     or nameof(Settings.WidgetShape) or nameof(Settings.WidgetAutoContrast) or nameof(Settings.WidgetTextShadow) or nameof(Settings.WidgetAccent)
                      || (e.PropertyName == nameof(Settings.Theme) && Settings.Instance.WidgetTheme == DesktopWidget.MatchTaskbar))
             {
                 foreach (DesktopWidget widget in Open.Values)
@@ -86,6 +95,9 @@ internal static class WidgetManager
         Toggle("network", s.NetworkWidget, 6, () => new NetworkWidget());
         Toggle("battery", s.BatteryWidget, 7, () => new BatteryWidget());
         Toggle("pomodoro", s.PomodoroWidget, 8, () => new PomodoroWidget());
+        Toggle("quicklaunch", s.QuickLaunchWidget, 9, () => new QuickLaunchWidget());
+        Toggle("todo", s.TodoWidget, 10, () => new TodoWidget());
+        Toggle("volume", s.VolumeWidget, 11, () => new VolumeWidget());
         UpdateTimers();
     }
 
@@ -93,7 +105,7 @@ internal static class WidgetManager
     {
         if (on && !Open.ContainsKey(key))
         {
-            var widget = new DesktopWidget(key, content()) { Index = index, Typing = key == "notes" };
+            var widget = new DesktopWidget(key, content()) { Index = index, Typing = key is "notes" or "todo" };
             Open[key] = widget;
             widget.Show();
         }
@@ -106,8 +118,9 @@ internal static class WidgetManager
             }
             else if (key == "system")
             {
-                _cpu = _ram = null;
-                _cpuBar = _ramBar = null;
+                _cpu = _ram = _gpuText = null;
+                _cpuBar = _ramBar = _gpuBar = null;
+                _systemPanel = null;
                 _cpuSampler = new SystemStats();
             }
         }
@@ -173,10 +186,18 @@ internal static class WidgetManager
 
     private static UIElement SystemContent()
     {
-        var panel = new StackPanel { Width = 220 };
+        _systemPanel = new StackPanel { Width = 220 };
+        BuildSystemRows();
+        return _systemPanel;
+    }
+
+    private static void BuildSystemRows()
+    {
+        StackPanel panel = _systemPanel!;
+        panel.Children.Clear();
         (_cpu, _cpuBar) = Meter(panel, "CPU");
         (_ram, _ramBar) = Meter(panel, "Memory");
-        return panel;
+        (_gpuText, _gpuBar) = Settings.Instance.SystemGpu ? Meter(panel, "GPU") : (null, null);
     }
 
     private static (TextBlock Value, Border Fill) Meter(StackPanel panel, string name)
@@ -207,9 +228,27 @@ internal static class WidgetManager
             Show(_cpu, _cpuBar, busy);
         }
 
-        if (SystemStats.MemoryLoad() is double ram)
+        if (SystemStats.Memory() is var (load, used, total))
         {
-            Show(_ram, _ramBar, ram);
+            Show(_ram, _ramBar, load);
+            if (Settings.Instance.SystemMemoryDetail)
+            {
+                _ram.Text = $"{used:0.0} / {total:0.#} GB";
+            }
+        }
+
+        if (_gpuText != null && _gpuBar != null)
+        {
+            Gpu.Refresh();
+            if (Gpu.Latest is double gpu)
+            {
+                Show(_gpuText, _gpuBar, gpu);
+            }
+            else
+            {
+                _gpuText.Text = Gpu.Pending ? "…" : "n/a";
+                _gpuBar.Width = 0;
+            }
         }
     }
 
