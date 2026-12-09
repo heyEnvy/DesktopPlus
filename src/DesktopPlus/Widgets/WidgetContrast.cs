@@ -30,18 +30,38 @@ internal static class WidgetContrast
         return alpha * Luminance(color) + (1 - alpha) * backdrop;
     }
 
-    public static Color Pick(Color text, double background)
+    public static (double Low, double Mid, double High) Behind(Brush? card, (double Low, double Mid, double High) backdrop) =>
+        (Behind(card, backdrop.Low), Behind(card, backdrop.Mid), Behind(card, backdrop.High));
+
+    // The worst contrast a text color gets anywhere behind it, from the darkest to the brightest part of the backdrop.
+    private static double Worst(Color text, (double Low, double Mid, double High) back) =>
+        Math.Min(Ratio(Luminance(text), back.Low), Ratio(Luminance(text), back.High));
+
+    public static Color Pick(Color text, (double Low, double Mid, double High) background)
     {
-        if (Ratio(Luminance(text), background) >= 4.5)
+        if (Worst(text, background) >= 6)
         {
             return text;
         }
 
-        return Ratio(Luminance(Light), background) >= Ratio(Luminance(Dark), background) ? Light : Dark;
+        Color best = Worst(Light, background) >= Worst(Dark, background) ? Light : Dark;
+        // Bright and dark parts both sit behind the widget and neither color reads on both: go by the typical brightness.
+        if (Worst(best, background) < 3)
+        {
+            best = Ratio(Luminance(Light), background.Mid) >= Ratio(Luminance(Dark), background.Mid) ? Light : Dark;
+        }
+
+        return best;
     }
 
-    public static double? Wallpaper(Int32Rect area, Int32Rect monitor)
+    // The darkest and brightest parts of the wallpaper behind a widget (15th and 85th percentile), so a bright patch counts.
+    public static (double Low, double Mid, double High)? Wallpaper(Int32Rect area, Int32Rect monitor)
     {
+        if (LiveFrame(area) is { } frame)
+        {
+            return Spread(frame);
+        }
+
         if (DesktopWallpaper.For(monitor) is not { } info)
         {
             return null;
@@ -49,31 +69,60 @@ internal static class WidgetContrast
 
         if (DesktopWallpaper.Slice(info, area, 0) is not { } slice)
         {
-            return Luminance(info.Background);
+            double flat = Luminance(info.Background);
+            return (flat, flat, flat);
         }
 
-        return Average(slice.Image);
+        return Spread(slice.Image);
     }
 
-    private static double Average(BitmapSource image)
+    // With a live wallpaper the still picture Windows reports isn't what is on screen, so look at the video itself.
+    private static BitmapSource? LiveFrame(Int32Rect area)
+    {
+        var center = new System.Drawing.Point(area.X + area.Width / 2, area.Y + area.Height / 2);
+        if (DesktopPlus.Wallpaper.LiveWallpaper.SurfaceAt(center) is not { } live || live.Root is not FrameworkElement surface || surface.ActualWidth <= 0)
+        {
+            return null;
+        }
+
+        double k = surface.ActualWidth / live.Bounds.Width;
+        var region = new Rect((area.X - live.Bounds.X) * k, (area.Y - live.Bounds.Y) * k, Math.Max(1, area.Width * k), Math.Max(1, area.Height * k));
+        int width = 48, height = Math.Clamp((int)(48 * region.Height / region.Width), 1, 96);
+        var brush = new VisualBrush(surface) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = region, Stretch = Stretch.Fill };
+        var drawing = new DrawingVisual();
+        using (DrawingContext dc = drawing.RenderOpen())
+        {
+            dc.DrawRectangle(brush, null, new Rect(0, 0, width, height));
+        }
+
+        var target = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        target.Render(drawing);
+        return target;
+    }
+
+    private static (double Low, double Mid, double High) Spread(BitmapSource image)
     {
         int width = image.PixelWidth, height = image.PixelHeight, stride = width * 4;
         var pixels = new byte[stride * height];
         image.CopyPixels(pixels, stride, 0);
         int step = Math.Max(1, (int)Math.Sqrt(width * (double)height / 4096));
-        double sum = 0;
-        int count = 0;
+        var lumas = new List<double>();
         for (int y = 0; y < height; y += step)
         {
             for (int x = 0; x < width; x += step)
             {
                 int i = y * stride + x * 4;
-                sum += Luminance(Color.FromRgb(pixels[i + 2], pixels[i + 1], pixels[i]));
-                count++;
+                lumas.Add(Luminance(Color.FromRgb(pixels[i + 2], pixels[i + 1], pixels[i])));
             }
         }
 
-        return count == 0 ? 0 : sum / count;
+        if (lumas.Count == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        lumas.Sort();
+        return (lumas[(int)(lumas.Count * 0.15)], lumas[lumas.Count / 2], lumas[Math.Min(lumas.Count - 1, (int)(lumas.Count * 0.85))]);
     }
 
     private static (Color Color, double Opacity) Average(Brush? brush) => brush switch

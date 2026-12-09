@@ -12,6 +12,9 @@ internal static class Performance
 
     public static PerformanceMode Current { get; private set; }
 
+    /// <summary>A fullscreen app or game is running.</summary>
+    public static bool FullScreen => _fullScreen;
+
     public static bool Animations => Current == PerformanceMode.Off;
 
     public static event Action? Changed;

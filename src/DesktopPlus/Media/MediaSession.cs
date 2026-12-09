@@ -214,7 +214,7 @@ public sealed class MediaSession : INotifyPropertyChanged
             var image = new BitmapImage();
             image.BeginInit();
             image.StreamSource = memory;
-            image.DecodePixelWidth = 160;
+            image.DecodePixelWidth = 640; // the cover is shown up to 440 px wide, on high-DPI screens more
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.EndInit();
             image.Freeze();

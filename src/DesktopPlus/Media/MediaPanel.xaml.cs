@@ -1,16 +1,19 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using DesktopPlus.Config;
+using DesktopPlus.Widgets;
 
 namespace DesktopPlus.Media;
 
 public partial class MediaPanel : UserControl
 {
-    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly DispatcherTimer _contrast = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private Lyrics.Result? _lyrics;
     private string _key = "";
     private int _index = -2;
@@ -22,18 +25,62 @@ public partial class MediaPanel : UserControl
         InitializeComponent();
         DataContext = MediaSession.Instance;
         _tick.Tick += (_, _) => ShowSyncedLine();
+        _contrast.Tick += (_, _) =>
+        {
+            _contrast.Stop();
+            ReadLyricsContrast();
+        };
+        LyricsBox.SizeChanged += (_, _) => RequestLyricsContrast();
+        LyricsBox.IsVisibleChanged += (_, _) => RequestLyricsContrast();
         Loaded += (_, _) =>
         {
             MediaSession.Instance.PropertyChanged += Changed;
             Settings.Instance.PropertyChanged += Changed;
+            Performance.Changed += Sync;
+            if (Window.GetWindow(this) is DesktopWidget widget)
+            {
+                widget.Recolored += RequestLyricsContrast;
+            }
+
             Sync();
         };
         Unloaded += (_, _) =>
         {
+            if (Window.GetWindow(this) is DesktopWidget widget)
+            {
+                widget.Recolored -= RequestLyricsContrast;
+            }
+
+            _contrast.Stop();
+            Performance.Changed -= Sync;
             MediaSession.Instance.PropertyChanged -= Changed;
             Settings.Instance.PropertyChanged -= Changed;
             _tick.Stop();
         };
+    }
+
+    private void RequestLyricsContrast()
+    {
+        _contrast.Stop();
+        _contrast.Start();
+    }
+
+    // The lyrics sit lower than the cover and title, so they get their own text color from the wallpaper right behind them.
+    private void ReadLyricsContrast()
+    {
+        if (Window.GetWindow(this) is not DesktopWidget widget || widget.PickText(LyricsBox) is not { } color)
+        {
+            LyricsBox.ClearValue(TextElement.ForegroundProperty);
+            LyricsBox.Resources.Remove("Foreground");
+            LyricsBox.Resources.Remove("SubtleForeground");
+            return;
+        }
+
+        var text = new SolidColorBrush(color);
+        LyricsBox.Resources["Foreground"] = text;
+        LyricsBox.Resources["SubtleForeground"] = new SolidColorBrush(Color.FromArgb(0xC0, color.R, color.G, color.B));
+        TextElement.SetForeground(LyricsBox, text);
+        _index = -2; // repaint the current line in the new color
     }
 
     private void Previous_Click(object sender, RoutedEventArgs e) => MediaSession.Instance.Previous();
@@ -83,7 +130,7 @@ public partial class MediaPanel : UserControl
         Bars.Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
         Bars.Active = bars;
         ApplyStyle();
-        if (!on || media.Title.Length == 0)
+        if (!on || media.Title.Length == 0 || Performance.Current == PerformanceMode.Extreme)
         {
             _tick.Stop();
             return;
@@ -156,9 +203,9 @@ public partial class MediaPanel : UserControl
         PlainScroll.MaxHeight = large ? 300 : 150;
         Prev2Line.Effect = Next2Line.Effect = large ? new BlurEffect { Radius = 2 } : null;
         PrevLine.Effect = NextLine.Effect = PlainText.Effect = LyricsNote.Effect = Shadow();
-        CurShadow.Effect = Shadow();
+        CurShadow.Effect = large ? null : Shadow(); // the large line has its own glow; a second effect around it leaves black squares
         Color glow = TryFindResource("AccentBrush") is SolidColorBrush { Color: var accent } ? accent : Colors.White;
-        CurLine.Effect = large ? new DropShadowEffect { Color = glow, BlurRadius = 20, ShadowDepth = 0, Opacity = 0.8 } : null;
+        CurLine.Effect = large ? new DropShadowEffect { Color = glow, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.35 } : null;
         if (!large)
         {
             CurLine.ClearValue(TextBlock.ForegroundProperty);
@@ -166,6 +213,16 @@ public partial class MediaPanel : UserControl
         }
 
         _index = -2; // redraw the current line in the new style on the next tick
+    }
+
+    private static void Grow(TextBlock line, double from, Duration length, IEasingFunction ease)
+    {
+        line.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(from, from);
+        line.RenderTransform = scale;
+        var animation = new DoubleAnimation(from, 1, length) { EasingFunction = ease };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
     }
 
     // A slight shadow keeps the words readable over a bright wallpaper without looking heavy.
@@ -178,7 +235,8 @@ public partial class MediaPanel : UserControl
             return;
         }
 
-        TimeSpan now = MediaSession.Instance.Position();
+        // Start the slide a little early so it lands as the line is sung.
+        TimeSpan now = MediaSession.Instance.Position() + TimeSpan.FromMilliseconds(150);
         int index = -1;
         while (index + 1 < lines.Count && lines[index + 1].Time <= now)
         {
@@ -195,12 +253,18 @@ public partial class MediaPanel : UserControl
         _index = index;
         if (slide && SyncedLines.IsLoaded)
         {
-            // Every line starts one slot lower and glides up, so the next lyric slides into place instead of the text swapping.
+            // Every line starts one slot lower and glides up. The line coming in grows from the size it had as the next line,
+            // and the line leaving shrinks to the size of a previous line, so nothing jumps in size at the start.
             SyncedLines.UpdateLayout();
             double slot = (CurLine.ActualHeight + NextLine.ActualHeight) / 2 + CurLine.Margin.Top + 2;
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            SlideShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slot, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease });
-            CurLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(520)));
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            Duration glide = TimeSpan.FromMilliseconds(320);
+            SlideShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slot, 0, glide) { EasingFunction = ease });
+            Grow(CurLine, NextLine.FontSize / CurLine.FontSize, glide, ease);
+            Grow(PrevLine, CurLine.FontSize / PrevLine.FontSize, glide, ease);
+            CurLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0.5, 1, glide) { EasingFunction = ease });
+            PrevLine.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.5, glide) { EasingFunction = ease });
+            NextLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 0.5, glide) { EasingFunction = ease });
             _sweeping = false;
         }
 
@@ -225,18 +289,89 @@ public partial class MediaPanel : UserControl
     }
 
     // Paints the current line with the sung part bright and the rest dim, and moves the edge across over the time left.
+    // A line that wraps onto a second row is filled row by row, in order, as if it was sung from the first word to the last.
     private void Sweep(double from, double seconds)
     {
-        Color text = TryFindResource("Foreground") is SolidColorBrush { Color: var c } ? c : Colors.White;
+        Color text = LyricsBox.TryFindResource("Foreground") is SolidColorBrush { Color: var c } ? c : Colors.White;
         Color dim = Color.FromArgb(0x70, text.R, text.G, text.B);
-        var sung = new GradientStop(text, from);
-        var edge = new GradientStop(dim, from);
-        CurLine.Foreground = new LinearGradientBrush(new GradientStopCollection { new GradientStop(text, 0), sung, edge, new GradientStop(dim, 1) }, new Point(0, 0), new Point(1, 0));
-        if (seconds > 0)
+        SyncedLines.UpdateLayout();
+        List<(double Left, double Right, double Top, double Bottom, int Chars)> rows = Rows();
+        if (rows.Count <= 1 || CurLine.ActualWidth <= 0)
         {
-            var move = new DoubleAnimation(from, 1, TimeSpan.FromSeconds(seconds));
-            sung.BeginAnimation(GradientStop.OffsetProperty, move);
-            edge.BeginAnimation(GradientStop.OffsetProperty, move);
+            var one = new GradientStop(text, from);
+            var oneEdge = new GradientStop(dim, from);
+            CurLine.Foreground = new LinearGradientBrush(new GradientStopCollection { new GradientStop(text, 0), one, oneEdge, new GradientStop(dim, 1) }, new Point(0, 0), new Point(1, 0));
+            if (seconds > 0)
+            {
+                var move = new DoubleAnimation(from, 1, TimeSpan.FromSeconds(seconds));
+                one.BeginAnimation(GradientStop.OffsetProperty, move);
+                oneEdge.BeginAnimation(GradientStop.OffsetProperty, move);
+            }
+
+            return;
         }
+
+        // Each row gets its own band of the brush. Rows share the time by how many characters they hold.
+        double width = CurLine.ActualWidth, height = CurLine.ActualHeight, total = rows.Sum(r => r.Chars), before = 0;
+        double perUnit = from < 1 ? seconds / (1 - from) : 0; // seconds for the whole line's worth of progress
+        var group = new DrawingGroup();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            double start = before / total, end = (before + row.Chars) / total;
+            before += row.Chars;
+            double top = i == 0 ? 0 : (rows[i - 1].Bottom + row.Top) / 2, bottom = i == rows.Count - 1 ? height : (row.Bottom + rows[i + 1].Top) / 2;
+            double left = row.Left / width, right = row.Right / width;
+            double progress = Math.Clamp((from - start) / (end - start), 0, 1);
+            var sung = new GradientStop(text, left + progress * (right - left));
+            var edge = new GradientStop(dim, sung.Offset);
+            var brush = new LinearGradientBrush(new GradientStopCollection { new GradientStop(text, 0), sung, edge, new GradientStop(dim, 1) }, new Point(0, 0), new Point(1, 0));
+            group.Children.Add(new GeometryDrawing(brush, null, new RectangleGeometry(new Rect(0, top, width, Math.Max(1, bottom - top)))));
+            if (progress < 1 && perUnit > 0)
+            {
+                var move = new DoubleAnimation(sung.Offset, right, TimeSpan.FromSeconds(perUnit * (end - Math.Max(from, start))))
+                {
+                    BeginTime = TimeSpan.FromSeconds(perUnit * Math.Max(0, start - from)),
+                };
+                sung.BeginAnimation(GradientStop.OffsetProperty, move);
+                edge.BeginAnimation(GradientStop.OffsetProperty, move);
+            }
+        }
+
+        var bounds = new Rect(0, 0, width, height);
+        CurLine.Foreground = new DrawingBrush(group) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds, ViewportUnits = BrushMappingMode.Absolute, Viewport = bounds };
+    }
+
+    // Where each wrapped row of the current line sits, found by asking the text layout for every character's position.
+    private List<(double Left, double Right, double Top, double Bottom, int Chars)> Rows()
+    {
+        var rows = new List<(double Left, double Right, double Top, double Bottom, int Chars)>();
+        TextPointer start = CurLine.ContentStart.GetInsertionPosition(LogicalDirection.Forward);
+        for (int i = 0; i < CurLine.Text.Length; i++)
+        {
+            TextPointer at = start.GetPositionAtOffset(i, LogicalDirection.Forward);
+            if (at == null)
+            {
+                break;
+            }
+
+            Rect r = at.GetCharacterRect(LogicalDirection.Forward);
+            if (r.IsEmpty || r.Width <= 0 && char.IsWhiteSpace(CurLine.Text[i]) && rows.Count > 0 && Math.Abs(r.Top - rows[^1].Top) > 2)
+            {
+                continue;
+            }
+
+            if (rows.Count > 0 && Math.Abs(r.Top - rows[^1].Top) <= 2)
+            {
+                var last = rows[^1];
+                rows[^1] = (Math.Min(last.Left, r.Left), Math.Max(last.Right, r.Right), last.Top, Math.Max(last.Bottom, r.Bottom), last.Chars + 1);
+            }
+            else
+            {
+                rows.Add((r.Left, r.Right, r.Top, r.Bottom, 1));
+            }
+        }
+
+        return rows;
     }
 }

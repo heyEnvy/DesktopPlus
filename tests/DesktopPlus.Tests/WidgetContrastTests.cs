@@ -6,17 +6,27 @@ namespace DesktopPlus.Tests;
 
 public class WidgetContrastTests
 {
+    private static (double, double, double) Flat(double luminance) => (luminance, luminance, luminance);
+
+    [Fact]
+    public void BrightWallpaperWithAMidTonePatchTurnsTextDark() =>
+        Assert.Equal(WidgetContrast.Dark, WidgetContrast.Pick(Colors.White, (0.3, 0.6, 0.9)));
+
     [Fact]
     public void WhiteTextOnLightWallpaperTurnsDark() =>
-        Assert.Equal(WidgetContrast.Dark, WidgetContrast.Pick(Colors.White, WidgetContrast.Luminance(Color.FromRgb(0xEE, 0xEE, 0xE8))));
+        Assert.Equal(WidgetContrast.Dark, WidgetContrast.Pick(Colors.White, Flat(WidgetContrast.Luminance(Color.FromRgb(0xEE, 0xEE, 0xE8)))));
+
+    [Fact]
+    public void MixedBackdropGoesByTheTypicalBrightness() =>
+        Assert.Equal(WidgetContrast.Light, WidgetContrast.Pick(Colors.White, (0.01, 0.03, 0.5)));
 
     [Fact]
     public void ReadableThemeColorIsKept() =>
-        Assert.Equal(Colors.White, WidgetContrast.Pick(Colors.White, WidgetContrast.Luminance(Color.FromRgb(0x20, 0x20, 0x24))));
+        Assert.Equal(Colors.White, WidgetContrast.Pick(Colors.White, Flat(WidgetContrast.Luminance(Color.FromRgb(0x20, 0x20, 0x24)))));
 
     [Fact]
     public void DarkTextOnDarkBackgroundTurnsWhite() =>
-        Assert.Equal(WidgetContrast.Light, WidgetContrast.Pick(Color.FromRgb(0x1A, 0x1A, 0x1E), 0.01));
+        Assert.Equal(WidgetContrast.Light, WidgetContrast.Pick(Color.FromRgb(0x1A, 0x1A, 0x1E), Flat(0.01)));
 
     [Fact]
     public void OpaqueCardHidesTheWallpaper() =>

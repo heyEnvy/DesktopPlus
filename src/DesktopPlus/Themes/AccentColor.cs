@@ -60,6 +60,22 @@ internal static class AccentColor
                 resources.Remove(key);
             }
         }
+
+        ShareWithCompanions();
+    }
+
+    // The companion apps (SnapSet, unLocked) read this one line to wear the same accent color. They never need Desktop+ to be running.
+    private static void ShareWithCompanions()
+    {
+        try
+        {
+            Color accent = Application.Current.TryFindResource("AccentBrush") is SolidColorBrush { Color: var c } ? c : Color.FromRgb(0x5C, 0xB8, 0xFF);
+            File.WriteAllText(Path.Combine(AppPaths.DataDir, "accent.txt"), $"#{accent.R:X2}{accent.G:X2}{accent.B:X2}");
+        }
+        catch (IOException ex)
+        {
+            Log.Error("Could not share the accent color", ex);
+        }
     }
 
     private static Color? WindowsAccent()

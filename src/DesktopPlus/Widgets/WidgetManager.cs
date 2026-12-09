@@ -140,6 +140,8 @@ internal static class WidgetManager
         foreach (DesktopWidget widget in Open.Values)
         {
             widget.SetPaused(!running);
+            // Behind a fullscreen game nothing is seen, so stop drawing the windows at all. They never take focus when they come back.
+            widget.Visibility = Performance.FullScreen ? Visibility.Hidden : Visibility.Visible;
         }
 
         if (running && _time != null)

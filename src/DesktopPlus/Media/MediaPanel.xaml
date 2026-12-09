@@ -33,7 +33,7 @@
 
     <StackPanel x:Name="Root" Width="300">
     <StackPanel>
-        <Border Width="96" Height="96" CornerRadius="12" Background="#14FFFFFF" Margin="0,0,0,12" HorizontalAlignment="Center">
+        <Border x:Name="Cover" Width="96" Height="96" CornerRadius="12" Background="#14FFFFFF" Margin="0,0,0,12" HorizontalAlignment="Center">
             <Grid>
                 <TextBlock Text="&#xEAFC;" Style="{DynamicResource GlyphStyle}" FontSize="28" Foreground="{DynamicResource SubtleForeground}" />
                 <Border CornerRadius="12">

@@ -19,6 +19,11 @@
 
     <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8622;CS8625;WFO0003</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- 0 to 9: how hard the garbage collector works to keep memory low. 5 is the middle: noticeably leaner, no extra stutter. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
 
   <ItemGroup>
 

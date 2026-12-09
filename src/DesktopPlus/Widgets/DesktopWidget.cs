@@ -135,7 +135,11 @@ internal class DesktopWidget : Window
                 Recolor();
             }
         };
-        SourceInitialized += (_, _) => Attach();
+        SourceInitialized += (_, _) =>
+        {
+            Attach();
+            (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(KeepBottom);
+        };
         Loaded += (_, _) =>
         {
             Place();
@@ -251,36 +255,58 @@ internal class DesktopWidget : Window
         _body.Clip = shape;
     }
 
+    public event Action? Recolored;
+
     public void Recolor()
     {
         Resources["Foreground"] = _text;
         Resources["SubtleForeground"] = _subtle;
-        Color text = _text is SolidColorBrush { Color: var t } ? t : Colors.White;
-        IntPtr hwnd = new WindowInteropHelper(this).Handle;
-        if (Settings.Instance.WidgetAutoContrast && hwnd != IntPtr.Zero && IsLoaded && GetWindowRect(hwnd, out Rect32 r))
+        Color text = BaseText;
+        if (PickText(null) is { } picked && picked != text)
         {
-            var monitor = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
-            double? wall = WidgetContrast.Wallpaper(new Int32Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top), new Int32Rect(monitor.X, monitor.Y, monitor.Width, monitor.Height));
-            if (wall is double back)
-            {
-                if (_glass.Visibility == Visibility.Visible)
-                {
-                    back -= (back - Math.Min(back, 0.45)) * (_glass.Model == "Lenso" ? _glass.Tone : 0);
-                    back = WidgetContrast.Behind(new SolidColorBrush(_glass.Tint), back);
-                }
-
-                back = WidgetContrast.Behind(_card.Background, back);
-                Color picked = WidgetContrast.Pick(text, back);
-                if (picked != text)
-                {
-                    text = picked;
-                    Resources["Foreground"] = new SolidColorBrush(text);
-                    Resources["SubtleForeground"] = new SolidColorBrush(Color.FromArgb(0xC0, text.R, text.G, text.B));
-                }
-            }
+            text = picked;
+            Resources["Foreground"] = new SolidColorBrush(text);
+            Resources["SubtleForeground"] = new SolidColorBrush(Color.FromArgb(0xC0, text.R, text.G, text.B));
         }
 
         Resources["WidgetTrack"] = new SolidColorBrush(Color.FromArgb(0x30, text.R, text.G, text.B));
+        Recolored?.Invoke();
+    }
+
+    private Color BaseText => _text is SolidColorBrush { Color: var t } ? t : Colors.White;
+
+    // The text color that reads best over the wallpaper behind the whole widget, or just behind one part of it.
+    // Null when auto contrast is off or the wallpaper can't be read.
+    public Color? PickText(FrameworkElement? part)
+    {
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (!Settings.Instance.WidgetAutoContrast || hwnd == IntPtr.Zero || !IsLoaded || !GetWindowRect(hwnd, out Rect32 r))
+        {
+            return null;
+        }
+
+        Int32Rect area = new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        if (part is { IsVisible: true, ActualWidth: > 0 })
+        {
+            Point from = part.PointToScreen(new Point(0, 0)), to = part.PointToScreen(new Point(part.ActualWidth, part.ActualHeight));
+            area = new Int32Rect((int)from.X, (int)from.Y, Math.Max(1, (int)(to.X - from.X)), Math.Max(1, (int)(to.Y - from.Y)));
+        }
+
+        var monitor = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
+        if (WidgetContrast.Wallpaper(area, new Int32Rect(monitor.X, monitor.Y, monitor.Width, monitor.Height)) is not { } back)
+        {
+            return null;
+        }
+
+        if (_glass.Visibility == Visibility.Visible)
+        {
+            double tone = _glass.Model == "Lenso" ? _glass.Tone : 0;
+            back = (back.Low - (back.Low - Math.Min(back.Low, 0.45)) * tone, back.Mid - (back.Mid - Math.Min(back.Mid, 0.45)) * tone, back.High - (back.High - Math.Min(back.High, 0.45)) * tone);
+            back = WidgetContrast.Behind(new SolidColorBrush(_glass.Tint), back);
+        }
+
+        back = WidgetContrast.Behind(_card.Background, back);
+        return WidgetContrast.Pick(BaseText, back);
     }
 
     private void ApplyLook(WidgetLook look)
@@ -397,6 +423,33 @@ internal class DesktopWidget : Window
         }
 
         _backdrop.Running = active;
+    }
+
+    // Being owned by the desktop is not enough: clicking a widget (or anything that activates it) raises it above your apps.
+    // Whenever Windows is about to change the z-order, ask for the very bottom instead.
+    private static IntPtr KeepBottom(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_WINDOWPOSCHANGING = 0x0046;
+        const uint SWP_NOZORDER = 0x0004;
+        if (msg == WM_WINDOWPOSCHANGING)
+        {
+            var pos = System.Runtime.InteropServices.Marshal.PtrToStructure<WindowPos>(lParam);
+            if ((pos.Flags & SWP_NOZORDER) == 0)
+            {
+                pos.InsertAfter = 1; // HWND_BOTTOM
+                System.Runtime.InteropServices.Marshal.StructureToPtr(pos, lParam, false);
+            }
+        }
+
+        return IntPtr.Zero;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WindowPos
+    {
+        public IntPtr Hwnd, InsertAfter;
+        public int X, Y, Cx, Cy;
+        public uint Flags;
     }
 
     public void Attach()
