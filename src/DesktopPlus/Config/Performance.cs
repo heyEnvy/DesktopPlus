@@ -1,3 +1,4 @@
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Windows;
 using Microsoft.Win32;
@@ -36,7 +37,18 @@ internal static class Performance
             }
         };
         Update();
+
+        var trim = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+        trim.Tick += (_, _) =>
+        {
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, true, true);
+            EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
+        };
+        trim.Start();
     }
+
+    [DllImport("psapi.dll")] private static extern bool EmptyWorkingSet(IntPtr process);
 
     public static void SetFullScreen(bool fullScreen)
     {
