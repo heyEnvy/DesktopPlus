@@ -49,6 +49,7 @@ internal class DesktopWidget : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         Title = "Desktop+ widget";
         Themes.ThemeManager.PinDark(this);
+        TextShadow.Install(Resources);
         SetResourceReference(ForegroundProperty, "Foreground");
         SetResourceReference(FontFamilyProperty, "BarFont");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -170,9 +171,6 @@ internal class DesktopWidget : Window
         _grip.IsEnabled = !locked;
         _grip.Opacity = 0;
         _lockItem.IsChecked = locked;
-        // Thickness 0 is off; each step makes the shadow a little longer and wider.
-        int shadow = Settings.Instance.WidgetTextShadow;
-        Body.Effect = shadow == 0 ? null : new DropShadowEffect { Color = Colors.Black, BlurRadius = 1 + shadow, ShadowDepth = 0.5 + shadow * 0.6, Opacity = 0.4 };
 
         string name = Settings.Instance.WidgetTheme == MatchTaskbar ? Settings.Instance.Theme : Settings.Instance.WidgetTheme;
         if (_theme != null)

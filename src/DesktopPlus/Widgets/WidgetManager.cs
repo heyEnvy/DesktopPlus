@@ -43,7 +43,7 @@ internal static class WidgetManager
                 ((WeatherWidget)weather.Body).Refresh();
             }
             else if (e.PropertyName is nameof(Settings.WidgetTheme) or nameof(Settings.LockWidgets) or nameof(Settings.WidgetFont)
-                     or nameof(Settings.WidgetShape) or nameof(Settings.WidgetAutoContrast) or nameof(Settings.WidgetTextShadow) or nameof(Settings.WidgetAccent)
+                     or nameof(Settings.WidgetShape) or nameof(Settings.WidgetAutoContrast) or nameof(Settings.WidgetAccent)
                      || (e.PropertyName == nameof(Settings.Theme) && Settings.Instance.WidgetTheme == DesktopWidget.MatchTaskbar))
             {
                 foreach (DesktopWidget widget in Open.Values)
