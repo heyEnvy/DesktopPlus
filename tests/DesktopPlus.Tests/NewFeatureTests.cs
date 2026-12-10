@@ -39,14 +39,6 @@ public class NewFeatureTests
     }
 
     [Fact]
-    public void SettingsFromDuskBarStillLoad()
-    {
-        Settings? old = Settings.Parse("""{ "SearchAction": "DuskBarSearch", "LauncherPinned": ["duskbar:settings"] }""");
-        Assert.Equal(SearchAction.DesktopPlusSearch, old!.SearchAction);
-        Assert.Equal(["desktopplus:settings"], old.LauncherPinned);
-    }
-
-    [Fact]
     public void RestoredSettingsReplaceCurrentOnes()
     {
         var target = new Settings();

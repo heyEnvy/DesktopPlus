@@ -5,7 +5,7 @@ namespace DesktopPlus.Config;
 
 internal static class Backup
 {
-    public const string Filter = "Desktop+ backup (*.desktopplus)|*.desktopplus;*.duskbar";
+    public const string Filter = "Desktop+ backup (*.desktopplus)|*.desktopplus";
     private const string SettingsEntry = "settings.json", FolderEntry = "folder.txt";
 
     public static void Export(string file)

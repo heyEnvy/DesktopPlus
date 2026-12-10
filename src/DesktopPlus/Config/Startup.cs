@@ -10,13 +10,11 @@ internal static class Startup
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "DesktopPlus";
-    private const string OldName = "DuskBar";
 
     public static void Apply(bool enabled)
     {
         try
         {
-            RemoveOldName();
             if (!enabled)
             {
                 SchTasks("/delete", "/tn", Name, "/f");
@@ -87,19 +85,6 @@ internal static class Startup
         using Process process = Process.Start(info)!;
         process.WaitForExit();
         return process.ExitCode;
-    }
-
-    private static void RemoveOldName()
-    {
-        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
-        {
-            key.DeleteValue(OldName, false);
-        }
-
-        if (SchTasks("/query", "/tn", OldName) == 0)
-        {
-            SchTasks("/delete", "/tn", OldName, "/f");
-        }
     }
 
     private static void SetRunKey(bool enabled)

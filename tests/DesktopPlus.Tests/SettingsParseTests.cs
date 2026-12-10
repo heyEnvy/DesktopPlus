@@ -6,13 +6,6 @@ namespace DesktopPlus.Tests;
 public class SettingsParseTests
 {
     [Fact]
-    public void OldDuskBarNamesAreRenamed()
-    {
-        Settings? s = Settings.Parse("{\"Pinned\":[\"DuskBarSearch\"]}");
-        Assert.Contains("DesktopPlusSearch", s!.Pinned);
-    }
-
-    [Fact]
     public void UnknownKeysAreIgnored() => Assert.NotNull(Settings.Parse("{\"NoSuchSetting\":1}"));
 
     [Fact]

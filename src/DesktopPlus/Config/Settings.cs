@@ -457,11 +457,6 @@ public sealed class Settings : INotifyPropertyChanged
             if (File.Exists(AppPaths.SettingsFile))
             {
                 string json = File.ReadAllText(AppPaths.SettingsFile);
-                if (AppPaths.MovedFromOldName)
-                {
-                    json = Backup.MovePaths(json, AppPaths.OldDataDir, AppPaths.DataDir);
-                }
-
                 Instance = Parse(json) ?? new Settings();
                 Instance._theme = Instance.Theme switch
                 {
@@ -484,11 +479,7 @@ public sealed class Settings : INotifyPropertyChanged
         Instance.QuickLaunch.CollectionChanged += (_, _) => Instance.ScheduleSave();
     }
 
-    public static Settings? Parse(string json) => JsonSerializer.Deserialize<Settings>(FromOldName(json), JsonOptions);
-
-    private static string FromOldName(string json) => json
-        .Replace("\"DuskBarSearch\"", "\"DesktopPlusSearch\"")
-        .Replace("\"duskbar:settings\"", "\"desktopplus:settings\"");
+    public static Settings? Parse(string json) => JsonSerializer.Deserialize<Settings>(json, JsonOptions);
 
     public void CopyFrom(Settings other)
     {

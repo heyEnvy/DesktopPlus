@@ -2,8 +2,6 @@
 
 A better desktop for Windows 11: a new taskbar, a dock, desktop widgets, live wallpaper and app rules. It ships with many looks (Black, Liquid Glass, MacDock and more), and you can add your own.
 
-Desktop+ was called DuskBar before. Your settings, themes and icons move over the first time Desktop+ starts.
-
 ## Screenshots
 
 A desktop with the widgets, a live wallpaper and the Windows Vista taskbar theme:
