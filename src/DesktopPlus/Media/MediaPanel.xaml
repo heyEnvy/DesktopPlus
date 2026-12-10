@@ -68,22 +68,33 @@
     <m:SpectrumView x:Name="Bars" Margin="0,12,0,0" Visibility="Collapsed" />
     <Border x:Name="LyricsBox" Margin="0,12,0,0" Visibility="Collapsed">
         <Grid>
+        <!-- The glow is a blurred copy of the lyrics behind them, so the text itself stays free of effects (an effect turns text into blurry grayscale). It takes the text's own color. -->
+        <Rectangle x:Name="LyricsGlow" IsHitTestVisible="False" Opacity="0.65" Width="{Binding ActualWidth, ElementName=LyricsContent}" Height="{Binding ActualHeight, ElementName=LyricsContent}">
+            <Rectangle.Fill>
+                <VisualBrush Visual="{Binding ElementName=LyricsContent}" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect Radius="9" />
+            </Rectangle.Effect>
+        </Rectangle>
+        <Grid x:Name="LyricsContent">
             <StackPanel x:Name="SyncedLines" Visibility="Collapsed">
                 <StackPanel.RenderTransform>
                     <TranslateTransform x:Name="SlideShift" />
                 </StackPanel.RenderTransform>
-                <TextBlock x:Name="Prev2Line" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.22" Visibility="Collapsed" />
-                <TextBlock x:Name="PrevLine" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.5" />
+                <TextBlock x:Name="Prev2Line" Effect="{x:Null}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.22" Visibility="Collapsed" />
+                <TextBlock x:Name="PrevLine" Effect="{x:Null}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.5" />
                 <Border x:Name="CurShadow">
-                    <TextBlock x:Name="CurLine" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4" />
+                    <TextBlock x:Name="CurLine" Effect="{x:Null}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4" />
                 </Border>
-                <TextBlock x:Name="NextLine" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.5" />
-                <TextBlock x:Name="Next2Line" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.22" Visibility="Collapsed" />
+                <TextBlock x:Name="NextLine" Effect="{x:Null}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.5" />
+                <TextBlock x:Name="Next2Line" Effect="{x:Null}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Opacity="0.22" Visibility="Collapsed" />
             </StackPanel>
             <ScrollViewer x:Name="PlainScroll" MaxHeight="150" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <TextBlock x:Name="PlainText" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="20" />
+                <TextBlock x:Name="PlainText" Effect="{x:Null}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" LineHeight="20" />
             </ScrollViewer>
-            <TextBlock x:Name="LyricsNote" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SubtleForeground}" />
+            <TextBlock x:Name="LyricsNote" Effect="{x:Null}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SubtleForeground}" />
+        </Grid>
         </Grid>
     </Border>
     </StackPanel>

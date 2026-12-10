@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using DesktopPlus.Config;
 using DesktopPlus.Widgets;
@@ -201,10 +200,6 @@ public partial class MediaPanel : UserControl
         PlainText.FontSize = large ? 17 : 13;
         PlainText.LineHeight = large ? 27 : 20;
         PlainScroll.MaxHeight = large ? 300 : 150;
-        Prev2Line.Effect = Next2Line.Effect = large ? new BlurEffect { Radius = 2 } : null;
-        PlainText.Effect = LyricsNote.Effect = Shadow();
-        CurShadow.Effect = large ? null : Shadow(); // the large line has its own glow; a second effect around it leaves black squares
-        SetLineEffects();
         if (!large)
         {
             CurLine.ClearValue(TextBlock.ForegroundProperty);
@@ -212,14 +207,6 @@ public partial class MediaPanel : UserControl
         }
 
         _index = -2; // redraw the current line in the new style on the next tick
-    }
-
-    // Off while the lines glide: an effect on an element whose scale and opacity animate flashes black squares.
-    private void SetLineEffects()
-    {
-        Color glow = TryFindResource("AccentBrush") is SolidColorBrush { Color: var accent } ? accent : Colors.White;
-        PrevLine.Effect = NextLine.Effect = Shadow();
-        CurLine.Effect = Large ? new DropShadowEffect { Color = glow, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.35 } : null;
     }
 
     private static void Grow(TextBlock line, double from, Duration length, IEasingFunction ease)
@@ -231,9 +218,6 @@ public partial class MediaPanel : UserControl
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
     }
-
-    // A slight shadow keeps the words readable over a bright wallpaper without looking heavy.
-    private static DropShadowEffect Shadow() => new() { Color = Colors.Black, BlurRadius = 5, ShadowDepth = 1, Opacity = 0.35 };
 
     private void ShowSyncedLine()
     {
@@ -269,10 +253,7 @@ public partial class MediaPanel : UserControl
             SlideShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slot, 0, glide) { EasingFunction = ease });
             Grow(CurLine, NextLine.FontSize / CurLine.FontSize, glide, ease);
             Grow(PrevLine, CurLine.FontSize / PrevLine.FontSize, glide, ease);
-            PrevLine.Effect = CurLine.Effect = NextLine.Effect = null;
-            var fadeIn = new DoubleAnimation(0.5, 1, glide) { EasingFunction = ease };
-            fadeIn.Completed += (_, _) => SetLineEffects();
-            CurLine.BeginAnimation(OpacityProperty, fadeIn);
+            CurLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0.5, 1, glide) { EasingFunction = ease });
             PrevLine.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.5, glide) { EasingFunction = ease });
             NextLine.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 0.5, glide) { EasingFunction = ease });
             _sweeping = false;
