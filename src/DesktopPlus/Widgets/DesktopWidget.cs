@@ -52,7 +52,8 @@ internal class DesktopWidget : Window
         TextShadow.Install(Resources);
         SetResourceReference(ForegroundProperty, "Foreground");
         SetResourceReference(FontFamilyProperty, "BarFont");
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Animated); // unsnapped glyphs: smooth edges instead of pixel-stepped ones
 
         _card = new Border { Child = content, Padding = new Thickness(18, 16, 18, 16) };
         _body = new Grid { Margin = new Thickness(8), Children = { _glass, _card } };
@@ -477,7 +478,6 @@ internal class DesktopWidget : Window
         _body.LayoutTransform = new ScaleTransform(_scale, _scale);
         // The glass sits 8 units inside the window, and those scale; keep the grip on its corner.
         _grip.Margin = new Thickness(0, 0, 8 * _scale + 2, 8 * _scale + 2);
-        TextOptions.SetTextFormattingMode(this, _scale == 1 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
     }
 
     // Pulls the widget back so its whole window, and so its resize grip, is on screen.
