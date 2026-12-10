@@ -28,6 +28,35 @@ public class WidgetContrastTests
     public void DarkTextOnDarkBackgroundTurnsWhite() =>
         Assert.Equal(WidgetContrast.Light, WidgetContrast.Pick(Color.FromRgb(0x1A, 0x1A, 0x1E), Flat(0.01)));
 
+    // Grey reads better with white text than the old WCAG 2 ratio claimed (it turned such text black).
+    [Theory]
+    [InlineData(0x80)]
+    [InlineData(0x94)]
+    public void MidGreyKeepsWhiteText(byte grey) =>
+        Assert.Equal(Colors.White, WidgetContrast.Pick(Colors.White, Flat(WidgetContrast.Luminance(Color.FromRgb(grey, grey, grey)))));
+
+    [Fact]
+    public void LightGreyTurnsTextDark() =>
+        Assert.Equal(WidgetContrast.Dark, WidgetContrast.Pick(Colors.White, Flat(WidgetContrast.Luminance(Color.FromRgb(0xD0, 0xD0, 0xD0)))));
+
+    // Measured behind the clock and the weather widget over the same video: they must agree.
+    [Fact]
+    public void NeighboursOverTheSameGreyAgree()
+    {
+        Assert.Equal(Colors.White, WidgetContrast.Pick(Colors.White, (0.259, 0.284, 0.305)));
+        Assert.Equal(Colors.White, WidgetContrast.Pick(Colors.White, (0.28, 0.30, 0.315)));
+    }
+
+    [Theory]
+    [InlineData(1.0, 0.0, -100, -110)]
+    [InlineData(0.0, 1.0, 100, 110)]
+    [InlineData(0.5, 0.5, 0, 0)]
+    public void LcHasAPCAsRangeAndSign(double text, double background, double min, double max)
+    {
+        double lc = WidgetContrast.Lc(text, background);
+        Assert.InRange(lc, Math.Min(min, max), Math.Max(min, max));
+    }
+
     [Fact]
     public void OpaqueCardHidesTheWallpaper() =>
         Assert.Equal(0, WidgetContrast.Behind(new SolidColorBrush(Colors.Black), 1), 6);

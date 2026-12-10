@@ -38,6 +38,11 @@ public enum LyricsStyle { Compact, Large }
 public enum VisualizerStyle { Bars, Mirror, Wave, Dots }
 
 public enum WidgetShape { Theme, Square, Rounded, Pill, Leaf, Bubble }
+
+public enum CalendarMark { Event, Goal }
+
+/// <summary>An event or a goal on a calendar day, highlighted in its color (a hex like #4C8DFF).</summary>
+public sealed record CalendarEntry(DateOnly Date, CalendarMark Kind, string Text, string Color);
 public enum ExplorerStart { Home, ThisPc, Desktop, Downloads, Documents }
 public enum ExplorerRows { Compact, Comfortable, Spacious }
 
@@ -263,6 +268,27 @@ public sealed class Settings : INotifyPropertyChanged
 
     private bool _calendarWidget;
     public bool CalendarWidget { get => _calendarWidget; set => Set(ref _calendarWidget, value); }
+
+    private List<CalendarEntry> _calendarEntries = new();
+    public List<CalendarEntry> CalendarEntries { get => _calendarEntries; set => Set(ref _calendarEntries, value ?? new()); }
+
+    private bool _galleryWidget;
+    public bool GalleryWidget { get => _galleryWidget; set => Set(ref _galleryWidget, value); }
+
+    private string _galleryFile = "";
+    public string GalleryFile { get => _galleryFile; set => Set(ref _galleryFile, value ?? ""); }
+
+    private int _gallerySize = 320;
+    public int GallerySize { get => _gallerySize; set => Set(ref _gallerySize, Math.Clamp(value, 120, 1200)); }
+
+    private int _galleryRadius = 18;
+    public int GalleryRadius { get => _galleryRadius; set => Set(ref _galleryRadius, Math.Clamp(value, 0, 200)); }
+
+    private int _galleryShadow = 3;
+    public int GalleryShadow { get => _galleryShadow; set => Set(ref _galleryShadow, Math.Clamp(value, 0, 6)); }
+
+    private bool _galleryFrame;
+    public bool GalleryFrame { get => _galleryFrame; set => Set(ref _galleryFrame, value); }
 
     private bool _notesWidget;
     public bool NotesWidget { get => _notesWidget; set => Set(ref _notesWidget, value); }

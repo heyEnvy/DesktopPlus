@@ -29,8 +29,15 @@ internal static class WidgetManager
             if (e.PropertyName is nameof(Settings.ClockWidget) or nameof(Settings.SystemWidget) or nameof(Settings.MediaWidget)
                 or nameof(Settings.WeatherWidget) or nameof(Settings.CalendarWidget) or nameof(Settings.NotesWidget)
                 or nameof(Settings.NetworkWidget) or nameof(Settings.BatteryWidget) or nameof(Settings.PomodoroWidget)
-                or nameof(Settings.QuickLaunchWidget) or nameof(Settings.TodoWidget) or nameof(Settings.VolumeWidget))
+                or nameof(Settings.QuickLaunchWidget) or nameof(Settings.TodoWidget) or nameof(Settings.VolumeWidget)
+                or nameof(Settings.GalleryWidget))
             {
+                Sync();
+            }
+            else if (e.PropertyName == nameof(Settings.GalleryFrame))
+            {
+                // Framed or bare is fixed when the window is made: make it again.
+                Toggle("gallery", false, 12, () => new GalleryWidget());
                 Sync();
             }
             else if (e.PropertyName is nameof(Settings.SystemMemoryDetail) or nameof(Settings.SystemGpu) && _systemPanel != null)
@@ -57,17 +64,21 @@ internal static class WidgetManager
         {
             if (e.Category == Microsoft.Win32.UserPreferenceCategory.Desktop)
             {
-                Application.Current.Dispatcher.BeginInvoke(() =>
-                {
-                    foreach (DesktopWidget widget in Open.Values)
-                    {
-                        widget.Recolor();
-                    }
-                });
+                Application.Current.Dispatcher.BeginInvoke(RecolorAll);
             }
         };
+        // Over a live wallpaper the text color comes from the video, which only has a picture a moment after the widgets load.
+        Wallpaper.LiveWallpaper.SurfacesChanged += RecolorAll;
         MediaSession.Instance.PropertyChanged += Media_Changed;
         Sync();
+    }
+
+    private static void RecolorAll()
+    {
+        foreach (DesktopWidget widget in Open.Values)
+        {
+            widget.Recolor();
+        }
     }
 
     public static void Reattach()
@@ -98,14 +109,15 @@ internal static class WidgetManager
         Toggle("quicklaunch", s.QuickLaunchWidget, 9, () => new QuickLaunchWidget());
         Toggle("todo", s.TodoWidget, 10, () => new TodoWidget());
         Toggle("volume", s.VolumeWidget, 11, () => new VolumeWidget());
+        Toggle("gallery", s.GalleryWidget, 12, () => new GalleryWidget(), bare: !s.GalleryFrame);
         UpdateTimers();
     }
 
-    private static void Toggle(string key, bool on, int index, Func<UIElement> content)
+    private static void Toggle(string key, bool on, int index, Func<UIElement> content, bool bare = false)
     {
         if (on && !Open.ContainsKey(key))
         {
-            var widget = new DesktopWidget(key, content()) { Index = index, Typing = key is "notes" or "todo" };
+            var widget = new DesktopWidget(key, content(), bare) { Index = index, Typing = key is "notes" or "todo" or "calendar" };
             Open[key] = widget;
             widget.Show();
         }

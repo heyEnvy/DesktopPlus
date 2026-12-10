@@ -100,6 +100,8 @@ internal static class WidgetParts
             ToolTip = tip,
             Template = new ControlTemplate(typeof(Button)) { VisualTree = hit },
         };
+        // Without this, text inside takes the system's black button text instead of the widget's color.
+        button.SetResourceReference(Control.ForegroundProperty, "Foreground");
         button.Click += (_, _) => click();
         return button;
     }

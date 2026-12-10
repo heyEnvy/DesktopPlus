@@ -25,6 +25,7 @@ internal class DesktopWidget : Window
     private static readonly bool GlassDebug = Environment.GetEnvironmentVariable("DESKTOPPLUS_GLASS_DEBUG") == "1";
 
     private readonly string _key;
+    private readonly bool _bare;
     private readonly Border _card;
     private readonly Grid _body;
     private readonly GlassPanel _glass = new() { Visibility = Visibility.Collapsed };
@@ -36,9 +37,11 @@ internal class DesktopWidget : Window
     private readonly MenuItem _lockItem;
     private double _scale = 1;
 
-    public DesktopWidget(string key, UIElement content)
+    /// <param name="bare">Only the content, with no card, glass, padding, text shadow or shape clip: for a photo that draws its own corners and shadow.</param>
+    public DesktopWidget(string key, UIElement content, bool bare = false)
     {
         _key = key;
+        _bare = bare;
         Body = content;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -54,14 +57,15 @@ internal class DesktopWidget : Window
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Animated); // unsnapped glyphs: smooth edges instead of pixel-stepped ones
 
-        _card = new Border { Child = content, Padding = new Thickness(18, 16, 18, 16) };
+        _card = new Border { Child = content, Padding = bare ? new Thickness(0) : new Thickness(18, 16, 18, 16) };
         var shade = new Border { Padding = _card.Padding, IsHitTestVisible = false };
-        if (content is FrameworkElement element)
+        if (content is FrameworkElement element && !bare)
         {
-            shade.Child = TextShadow.Layer(element);
+            // On a canvas the copy takes no room: sized in the layout, it held the card at its tallest and the card never shrank back.
+            shade.Child = new Canvas { Children = { TextShadow.Layer(element) } };
         }
 
-        _body = new Grid { Margin = new Thickness(8), Children = { _glass, shade, _card } };
+        _body = new Grid { Margin = new Thickness(bare ? 0 : 8), Children = { _glass, shade, _card } };
         _grip = new Thumb
         {
             Width = 16,
@@ -215,6 +219,14 @@ internal class DesktopWidget : Window
 
         _text = TryFindResource("Foreground") as Brush ?? Brushes.White;
         _subtle = TryFindResource("SubtleForeground") as Brush ?? _text;
+        if (_bare)
+        {
+            _card.Background = null;
+            _card.BorderBrush = null;
+            _card.BorderThickness = default;
+            _card.Effect = null;
+        }
+
         _card.CornerRadius = Shape(s.WidgetShape, _card.CornerRadius.TopLeft);
         _glass.CornerRadius = Math.Min(Math.Min(_card.CornerRadius.TopLeft, _card.CornerRadius.TopRight), Math.Min(_card.CornerRadius.BottomLeft, _card.CornerRadius.BottomRight));
         ClipToShape();
@@ -234,7 +246,7 @@ internal class DesktopWidget : Window
     private void ClipToShape()
     {
         double w = _body.ActualWidth, h = _body.ActualHeight;
-        if (w <= 0 || h <= 0)
+        if (_bare || w <= 0 || h <= 0)
         {
             return;
         }
@@ -368,6 +380,7 @@ internal class DesktopWidget : Window
 
     private void UseGlass(string? material, double radius)
     {
+        material = _bare ? null : material;
         _glass.Visibility = material == null ? Visibility.Collapsed : Visibility.Visible;
         if (material == null)
         {

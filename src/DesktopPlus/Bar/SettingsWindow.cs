@@ -250,10 +250,10 @@ public sealed partial class SettingsWindow : Window
         Choice<TemperatureUnit>("Temperature", nameof(Settings.WeatherUnit), "Automatic follows your Windows region: Fahrenheit in the US, Celsius almost everywhere else.");
 
         SubPage("Calendar");
-        Toggle("Calendar", nameof(Settings.CalendarWidget), "This month with today marked. Click the month name to jump back to today.");
+        Toggle("Calendar", nameof(Settings.CalendarWidget), "This month with today marked. Click a day to add an event or a goal in a color you pick; events show as circles and goals as squares. Hover a marked day to see what's on it. Click the month name to jump back to today.");
 
         SubPage("Notes");
-        Toggle("Notes", nameof(Settings.NotesWidget), "A sticky note. Click it to type; it saves as you go.");
+        Toggle("Notes", nameof(Settings.NotesWidget), "A sticky note. Click it to type; it saves as you go. It starts one line tall and grows as you write.");
 
         SubPage("Network");
         Toggle("Network speed", nameof(Settings.NetworkWidget), "Download and upload speed, updated every 2 seconds.");
@@ -276,6 +276,16 @@ public sealed partial class SettingsWindow : Window
 
         SubPage("Volume");
         Toggle("Volume mixer", nameof(Settings.VolumeWidget), "Master volume, a switch between your speakers and headphones, and a volume slider for each app that is making sound.");
+
+        SubPage("Gallery");
+        Toggle("Gallery", nameof(Settings.GalleryWidget), "A photo or a video of your choice on the desktop. Right-click it to swap the picture.");
+        FileRow("Photo or video", nameof(Settings.GalleryFile), Widgets.GalleryWidget.Filter, path => File.Exists(path) ? path : null,
+            "That file can't be found.",
+            "Photos are shown at the size you pick, so even big ones use little memory. Videos loop without sound and pause in Extreme performance mode, but a playing video keeps redrawing the widget, which costs some CPU. GIFs show their first frame.");
+        NumberRow("Width", nameof(Settings.GallerySize), 40, w => $"{w} px", "The height follows the picture's own shape.");
+        NumberRow("Corner radius", nameof(Settings.GalleryRadius), 4, r => r == 0 ? "Square" : $"{r} px");
+        NumberRow("Shadow", nameof(Settings.GalleryShadow), 1, n => n == 0 ? "Off" : n.ToString(), "A soft shadow under the picture. Higher is bigger and darker.");
+        Toggle("Card", nameof(Settings.GalleryFrame), "Puts the picture on a widget card in your widget theme. Off shows only the picture.");
 
         Page("Wallpaper+", "\uEA89", "A looping video behind your desktop icons. It plays muted unless you raise the volume, and pauses when a window covers the screen, when the PC is locked and in Extreme performance mode, so it uses almost nothing while you work.");
         FileRow(System.Windows.Forms.Screen.AllScreens.Length > 1 ? "Video (main display)" : "Video", nameof(Settings.LiveWallpaper), Wallpaper.LiveWallpaper.Filter, path => File.Exists(path) ? path : null,

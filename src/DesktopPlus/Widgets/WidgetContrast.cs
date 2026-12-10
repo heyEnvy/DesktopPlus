@@ -21,7 +21,25 @@ internal static class WidgetContrast
         return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
     }
 
-    public static double Ratio(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    /// <summary>
+    /// APCA, the perceptual contrast model in the WCAG 3 draft: how readable text of one luminance is on another, as Lc (0 to about 106; negative for light on dark).
+    /// The older WCAG 2 ratio overrates black on mid tones, so it turned text black on a grey that reads better in white.
+    /// </summary>
+    public static double Lc(double text, double background)
+    {
+        static double SoftClamp(double y) => y > 0.022 ? y : y + Math.Pow(0.022 - y, 1.414);
+        text = SoftClamp(text);
+        background = SoftClamp(background);
+        if (Math.Abs(background - text) < 0.0005)
+        {
+            return 0;
+        }
+
+        double sapc = background > text
+            ? (Math.Pow(background, 0.56) - Math.Pow(text, 0.57)) * 1.14
+            : (Math.Pow(background, 0.65) - Math.Pow(text, 0.62)) * 1.14;
+        return Math.Abs(sapc) < 0.1 ? 0 : (sapc - Math.Sign(sapc) * 0.027) * 100;
+    }
 
     public static double Behind(Brush? card, double backdrop)
     {
@@ -35,23 +53,26 @@ internal static class WidgetContrast
 
     // The worst contrast a text color gets anywhere behind it, from the darkest to the brightest part of the backdrop.
     private static double Worst(Color text, (double Low, double Mid, double High) back) =>
-        Math.Min(Ratio(Luminance(text), back.Low), Ratio(Luminance(text), back.High));
+        Math.Min(Math.Abs(Lc(Luminance(text), back.Low)), Math.Abs(Lc(Luminance(text), back.High)));
 
+    // Lc 60 reads comfortably at widget sizes; under 30 neither black nor white works across the whole backdrop.
     public static Color Pick(Color text, (double Low, double Mid, double High) background)
     {
-        if (Worst(text, background) >= 6)
+        double own = Worst(text, background);
+        if (own >= 60)
         {
             return text;
         }
 
         Color best = Worst(Light, background) >= Worst(Dark, background) ? Light : Dark;
         // Bright and dark parts both sit behind the widget and neither color reads on both: go by the typical brightness.
-        if (Worst(best, background) < 3)
+        if (Worst(best, background) < 30)
         {
-            best = Ratio(Luminance(Light), background.Mid) >= Ratio(Luminance(Dark), background.Mid) ? Light : Dark;
+            best = Math.Abs(Lc(Luminance(Light), background.Mid)) >= Math.Abs(Lc(Luminance(Dark), background.Mid)) ? Light : Dark;
         }
 
-        return best;
+        // Where black and white read about equally well, keep the theme's own color, so widgets over the same backdrop agree.
+        return own >= 45 && Worst(best, background) < own + 10 ? text : best;
     }
 
     // The darkest and brightest parts of the wallpaper behind a widget (15th and 85th percentile), so a bright patch counts.

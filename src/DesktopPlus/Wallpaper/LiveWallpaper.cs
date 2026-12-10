@@ -110,7 +110,7 @@ internal static class LiveWallpaper
     public static string VideoFor(string device, bool primary, string main, IReadOnlyDictionary<string, string> screens) =>
         !primary && screens.TryGetValue(device, out string? own) ? own : main;
 
-    /// <summary>Raised after the video surfaces were rebuilt or removed; <see cref="SurfaceAt"/> answers differently now.</summary>
+    /// <summary>Raised after the video surfaces were rebuilt or removed (<see cref="SurfaceAt"/> answers differently now), and again once their video shows its first picture.</summary>
     public static event Action? SurfacesChanged;
 
     /// <summary>The picture a live wallpaper currently draws on the monitor holding <paramref name="point"/> (screen pixels), with that monitor's bounds. Null when that monitor shows a still wallpaper.</summary>
@@ -231,6 +231,20 @@ internal static class LiveWallpaper
         var player = new MediaPlayer { Clock = (MediaClock)clock.Clock };
         clock.Pause();
         player.MediaFailed += (_, e) => Log.Error($"Live wallpaper failed: {file}", e.ErrorException);
+        // The surface is black until the first picture, and widgets judge their text color from it: tell them again once the picture is up.
+        EventHandler? opened = null;
+        opened = (_, _) =>
+        {
+            player.MediaOpened -= opened;
+            var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            settle.Tick += (_, _) =>
+            {
+                settle.Stop();
+                SurfacesChanged?.Invoke();
+            };
+            settle.Start();
+        };
+        player.MediaOpened += opened;
         return player;
     }
 
