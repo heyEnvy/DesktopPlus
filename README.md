@@ -92,12 +92,6 @@ dotnet publish src/DesktopPlus -c Release -o publish
 
 Settings live in `%AppData%\DesktopPlus\settings.json`, and the log is `desktopplus.log` in the same folder. Set `DESKTOPPLUS_DEBUG=1` before launching to also get ManagedShell's own trace. With `DESKTOPPLUS_GLASS_DEBUG=1`, glass refracts the screen just past the bar instead of under it and stays visible in screenshots, which makes it possible to check the look.
 
-## Not done yet
-
-- Jump lists (recent files in an app's right-click menu)
-- Media buttons inside window previews
-- Dragging to reorder pinned apps
-
 ## Credits
 
 Desktop+ is built on [ManagedShell](https://github.com/cairoshell/ManagedShell) and adapts parts of [RetroBar](https://github.com/dremin/RetroBar). Both are Apache-2.0. See [NOTICE](NOTICE). The bar styles, color, icon offset and slide animation follow the feature list of [BetterTaskBar](https://github.com/Duui3111/BetterTaskBar) (MIT). Media controls, widgets, the wallpaper accent, performance mode and the Bubbles and Floating themes follow features of [Seelen UI](https://github.com/eythaann/Seelen-UI). All of these are written fresh for Desktop+; no code is copied. Icons are from [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT).
