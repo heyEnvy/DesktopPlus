@@ -71,7 +71,7 @@
         <!-- The glow is a blurred copy of the lyrics behind them, so the text itself stays free of effects (an effect turns text into blurry grayscale). It takes the text's own color. -->
         <Rectangle x:Name="LyricsGlow" IsHitTestVisible="False" Opacity="0.65" Width="{Binding ActualWidth, ElementName=LyricsContent}" Height="{Binding ActualHeight, ElementName=LyricsContent}">
             <Rectangle.Fill>
-                <VisualBrush Visual="{Binding ElementName=LyricsContent}" />
+                <VisualBrush x:Name="GlowBrush" Visual="{Binding ElementName=LyricsContent}" ViewboxUnits="Absolute" />
             </Rectangle.Fill>
             <Rectangle.Effect>
                 <BlurEffect Radius="9" />

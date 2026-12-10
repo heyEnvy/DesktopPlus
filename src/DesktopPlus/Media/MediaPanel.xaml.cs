@@ -30,6 +30,8 @@ public partial class MediaPanel : UserControl
             ReadLyricsContrast();
         };
         LyricsBox.SizeChanged += (_, _) => RequestLyricsContrast();
+        // Pin the glow copy to the content's layout box; the default is its drawn bounds, which move as the lines slide.
+        LyricsContent.SizeChanged += (_, e) => GlowBrush.Viewbox = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
         LyricsBox.IsVisibleChanged += (_, _) => RequestLyricsContrast();
         Loaded += (_, _) =>
         {
