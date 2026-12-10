@@ -4,6 +4,19 @@ A better desktop for Windows 11: a new taskbar, a dock, desktop widgets, live wa
 
 Desktop+ was called DuskBar before. Your settings, themes and icons move over the first time Desktop+ starts.
 
+## Screenshots
+
+The taskbar (Windows Vista theme) and a few Settings pages:
+
+![The Desktop+ taskbar](docs/screenshots/bar-main.png)
+
+| | |
+|---|---|
+| ![Taskbar+ layout](docs/screenshots/taskbar.png) | ![Theme and theme editor](docs/screenshots/taskbar-appearance.png) |
+| ![The Dock](docs/screenshots/taskbar-dock.png) | ![Widgets](docs/screenshots/widgets.png) |
+| ![Explorer+](docs/screenshots/explorer.png) | ![QoL Features](docs/screenshots/qol.png) |
+| ![Performance](docs/screenshots/performance.png) | ![General](docs/screenshots/general.png) |
+
 ## What it does
 
 - On first run it copies your Windows taskbar's settings: edge (top works too), alignment, combining, buttons and multi-monitor options. Settings has a button to copy them again.
