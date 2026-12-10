@@ -4,7 +4,10 @@ using Microsoft.Win32;
 
 namespace DesktopPlus.Wallpaper;
 
-public sealed record EngineVideo(string Title, string Path);
+public sealed record EngineVideo(string Title, string Path)
+{
+    public override string ToString() => Title;
+}
 
 /// <summary>Finds the video wallpapers Wallpaper Engine has installed from the Steam workshop. Read only.</summary>
 internal static partial class WallpaperEngine
