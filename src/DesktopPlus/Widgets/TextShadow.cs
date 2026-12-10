@@ -1,73 +1,59 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Shapes;
 using DesktopPlus.Config;
 
 namespace DesktopPlus.Widgets;
 
 /// <summary>
-/// The widget text shadow, as implicit styles on every widget window. An effect forces text through a grayscale bitmap,
-/// which turns small or gray text into mush, so only text that is big or bold gets one; icons always do.
+/// The widget shadow: a soft black silhouette of the widget's content (its alpha only, so no second copy of the text) drawn behind it. An effect on the text itself would run the glyphs
+/// through a low-quality bitmap and turn them blurry, so the real text stays effect-free and only the copy is blurred.
 /// </summary>
 internal static class TextShadow
 {
-    private static readonly Dictionary<int, DropShadowEffect> Cache = [];
-
-    public static void Install(ResourceDictionary resources)
+    public static Rectangle Layer(FrameworkElement content)
     {
-        var text = new Style(typeof(TextBlock));
-        var binding = new MultiBinding { Converter = new TextConverter() };
-        binding.Bindings.Add(new Binding(nameof(TextBlock.FontSize)) { RelativeSource = RelativeSource.Self });
-        binding.Bindings.Add(new Binding(nameof(TextBlock.FontWeight)) { RelativeSource = RelativeSource.Self });
-        binding.Bindings.Add(new Binding(nameof(Settings.WidgetTextShadow)) { Source = Settings.Instance });
-        text.Setters.Add(new Setter(UIElement.EffectProperty, binding));
-        resources[typeof(TextBlock)] = text;
+        var brush = new VisualBrush(content) { ViewboxUnits = BrushMappingMode.Absolute };
+        var layer = new Rectangle { Fill = Brushes.Black, OpacityMask = brush, Opacity = 0.5, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        // Pin the copy to the content's layout box (the default is its drawn bounds, which move). The brush sees the content at its offset inside the card.
+        content.SizeChanged += (_, e) =>
+        {
+            layer.Width = e.NewSize.Width;
+            layer.Height = e.NewSize.Height;
+            brush.Viewbox = new Rect(new Point(VisualTreeHelper.GetOffset(content).X, VisualTreeHelper.GetOffset(content).Y), e.NewSize);
+        };
 
-        var icon = new Style(typeof(Image));
-        icon.Setters.Add(new Setter(UIElement.EffectProperty, new Binding(nameof(Settings.WidgetTextShadow)) { Source = Settings.Instance, Converter = new IconConverter() }));
-        resources[typeof(Image)] = icon;
+        void Apply()
+        {
+            Style(layer, Settings.Instance.WidgetTextShadow);
+        }
+
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(Settings.WidgetTextShadow))
+            {
+                Apply();
+            }
+        }
+
+        Apply();
+        layer.Loaded += (_, _) => Settings.Instance.PropertyChanged += Changed;
+        layer.Unloaded += (_, _) => Settings.Instance.PropertyChanged -= Changed;
+        return layer;
     }
 
     // Thickness 0 is off; each step makes the shadow a little longer and wider.
-    private static Effect? For(int thickness)
+    private static void Style(Rectangle layer, int thickness)
     {
+        layer.Visibility = thickness <= 0 ? Visibility.Collapsed : Visibility.Visible;
         if (thickness <= 0)
         {
-            return null;
+            return;
         }
 
-        if (!Cache.TryGetValue(thickness, out DropShadowEffect? effect))
-        {
-            effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 1 + thickness, ShadowDepth = 0.5 + thickness * 0.6, Opacity = 0.4 };
-            effect.Freeze();
-            Cache[thickness] = effect;
-        }
-
-        return effect;
-    }
-
-    private sealed class TextConverter : IMultiValueConverter
-    {
-        public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
-        {
-            if (values is [double size, FontWeight weight, int thickness] && (size >= 14 || (size >= 13 && weight >= FontWeights.SemiBold)))
-            {
-                return For(thickness);
-            }
-
-            return null;
-        }
-
-        public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-    }
-
-    private sealed class IconConverter : IValueConverter
-    {
-        public object? Convert(object value, Type targetType, object? parameter, CultureInfo culture) => For(value is int thickness ? thickness : 0);
-
-        public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+        layer.Effect = new BlurEffect { Radius = 1 + thickness, RenderingBias = RenderingBias.Quality };
+        layer.RenderTransform = new TranslateTransform(0, 0.5 + thickness * 0.6);
     }
 }

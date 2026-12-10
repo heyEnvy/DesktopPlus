@@ -49,14 +49,19 @@ internal class DesktopWidget : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         Title = "Desktop+ widget";
         Themes.ThemeManager.PinDark(this);
-        TextShadow.Install(Resources);
         SetResourceReference(ForegroundProperty, "Foreground");
         SetResourceReference(FontFamilyProperty, "BarFont");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Animated); // unsnapped glyphs: smooth edges instead of pixel-stepped ones
 
         _card = new Border { Child = content, Padding = new Thickness(18, 16, 18, 16) };
-        _body = new Grid { Margin = new Thickness(8), Children = { _glass, _card } };
+        var shade = new Border { Padding = _card.Padding, IsHitTestVisible = false };
+        if (content is FrameworkElement element)
+        {
+            shade.Child = TextShadow.Layer(element);
+        }
+
+        _body = new Grid { Margin = new Thickness(8), Children = { _glass, shade, _card } };
         _grip = new Thumb
         {
             Width = 16,
