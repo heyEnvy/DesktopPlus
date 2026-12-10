@@ -6,7 +6,11 @@ Desktop+ was called DuskBar before. Your settings, themes and icons move over th
 
 ## Screenshots
 
-The taskbar (Windows Vista theme) and a few Settings pages:
+A desktop with the widgets, a live wallpaper and the Windows Vista taskbar theme:
+
+![Desktop+ desktop with widgets](docs/screenshots/Desktop.png)
+
+The taskbar and a few Settings pages:
 
 ![The Desktop+ taskbar](docs/screenshots/bar-main.png)
 
