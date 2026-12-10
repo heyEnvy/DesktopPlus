@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Path = System.IO.Path;
 using DesktopPlus.Config;
@@ -23,12 +22,53 @@ internal static class LiveWallpaper
     private static readonly List<Video> Videos = [];
     private static bool _locked;
 
-    private sealed class Video(MediaElement element, string file)
+    // One decoder per video file; every monitor showing it draws the same player straight into its own surface.
+    // A decoder per monitor would spare WPF copying frames between monitors (about 7% of a core at 1080p60) but costs about 120 MB more.
+    private sealed class Video(MediaPlayer player, string file)
     {
-        public MediaElement Element { get; } = element;
+        public MediaPlayer Player { get; } = player;
         public string Path { get; } = file;
         public List<System.Drawing.Rectangle> Screens { get; } = [];
+        public List<VideoView> Views { get; } = [];
         public bool Playing { get; set; }
+    }
+
+    /// <summary>A shared player's picture fitted into this element. Drawing the player itself, instead of a VisualBrush of another monitor's
+    /// element, spares each extra monitor a full-screen copy (and its colour effect) on every video frame.</summary>
+    private sealed class VideoView : FrameworkElement
+    {
+        private readonly MediaPlayer _player;
+        private readonly Stretch _stretch;
+
+        public VideoView(MediaPlayer player, Stretch stretch)
+        {
+            _player = player;
+            _stretch = stretch;
+            ClipToBounds = true;
+            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.LowQuality);
+            player.MediaOpened += (_, _) => InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (_player.NaturalVideoWidth > 0 && _player.NaturalVideoHeight > 0)
+            {
+                dc.DrawVideo(_player, Fit(new Size(_player.NaturalVideoWidth, _player.NaturalVideoHeight), new Size(ActualWidth, ActualHeight), _stretch));
+            }
+        }
+    }
+
+    /// <summary>Where a <paramref name="video"/>-sized picture goes in <paramref name="box"/>, centred.</summary>
+    public static Rect Fit(Size video, Size box, Stretch stretch)
+    {
+        double sx = box.Width / video.Width, sy = box.Height / video.Height;
+        (sx, sy) = stretch switch
+        {
+            Stretch.Uniform => (Math.Min(sx, sy), Math.Min(sx, sy)),
+            Stretch.UniformToFill => (Math.Max(sx, sy), Math.Max(sx, sy)),
+            _ => (sx, sy),
+        };
+        return new Rect((box.Width - video.Width * sx) / 2, (box.Height - video.Height * sy) / 2, video.Width * sx, video.Height * sy);
     }
 
     public static void Start()
@@ -47,7 +87,7 @@ internal static class LiveWallpaper
                 or nameof(Settings.LiveWallpaperSaturation) or nameof(Settings.LiveWallpaperVibrance)
                 or nameof(Settings.LiveWallpaperBrightness) or nameof(Settings.LiveWallpaperContrast))
             {
-                Videos.ForEach(v => Tune(v.Element));
+                Videos.ForEach(Tune);
             }
             else if (e.PropertyName == nameof(Settings.LiveWallpaperPauseCovered))
             {
@@ -134,24 +174,19 @@ internal static class LiveWallpaper
             HwndSource host = Surface(layer, bounds, all);
 
             Video? video = Videos.FirstOrDefault(v => v.Path == new Uri(file).LocalPath);
-            FrameworkElement view;
             if (video == null)
             {
-                video = new Video(NewElement(file, stretch), new Uri(file).LocalPath);
+                video = new Video(NewPlayer(file), new Uri(file).LocalPath);
                 Videos.Add(video);
-                view = video.Element;
-            }
-            else
-            {
-                view = new Rectangle { Fill = new VisualBrush(video.Element) { Stretch = stretch } };
             }
 
+            var view = new VideoView(video.Player, stretch) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = flip };
+            video.Views.Add(view);
             video.Screens.Add(bounds);
-            view.RenderTransformOrigin = new Point(0.5, 0.5);
-            view.RenderTransform = flip;
             host.RootVisual = new Grid { Background = Brushes.Black, Children = { view } };
         }
 
+        Videos.ForEach(Tune);
         CoverCheck.Start();
         UpdatePlayback();
         Log.Info($"Live wallpaper on: {string.Join(", ", Videos.Select(v => System.IO.Path.GetFileName(v.Path)))}");
@@ -189,36 +224,34 @@ internal static class LiveWallpaper
         return host;
     }
 
-    private static MediaElement NewElement(string file, Stretch stretch)
+    private static MediaPlayer NewPlayer(string file)
     {
         // A repeating clock loops without the blank frame that seeking back to 0 on MediaEnded leaves (it shows as black flashes in the glass).
         ClockController clock = new MediaTimeline(new Uri(file)) { RepeatBehavior = RepeatBehavior.Forever }.CreateClock(true).Controller;
-        var element = new MediaElement
-        {
-            Clock = clock.Clock as MediaClock,
-            Stretch = stretch,
-        };
+        var player = new MediaPlayer { Clock = (MediaClock)clock.Clock };
         clock.Pause();
-        Tune(element);
-        element.MediaFailed += (_, e) => Log.Error($"Live wallpaper failed: {file}", e.ErrorException);
-        RenderOptions.SetBitmapScalingMode(element, BitmapScalingMode.LowQuality);
-        return element;
+        player.MediaFailed += (_, e) => Log.Error($"Live wallpaper failed: {file}", e.ErrorException);
+        return player;
     }
 
     // Speed, volume and colour apply live; the shader only runs when colour differs from the source.
-    private static void Tune(MediaElement element)
+    private static void Tune(Video video)
     {
         Settings s = Settings.Instance;
-        element.Clock!.Controller.SpeedRatio = s.LiveWallpaperSpeed / 100.0;
-        element.Volume = s.LiveWallpaperVolume / 100.0;
-        element.IsMuted = s.LiveWallpaperVolume == 0;
-        element.Effect = s is { LiveWallpaperSaturation: 100, LiveWallpaperVibrance: 0, LiveWallpaperBrightness: 0, LiveWallpaperContrast: 100 }
-            ? null
-            : new VideoColorEffect
-            {
-                Color = new Point(s.LiveWallpaperSaturation / 100.0, s.LiveWallpaperVibrance / 100.0),
-                Tone = new Point(s.LiveWallpaperBrightness / 100.0, s.LiveWallpaperContrast / 100.0),
-            };
+        video.Player.Clock!.Controller!.SpeedRatio = s.LiveWallpaperSpeed / 100.0;
+        video.Player.Volume = s.LiveWallpaperVolume / 100.0;
+        video.Player.IsMuted = s.LiveWallpaperVolume == 0;
+        bool neutral = s is { LiveWallpaperSaturation: 100, LiveWallpaperVibrance: 0, LiveWallpaperBrightness: 0, LiveWallpaperContrast: 100 };
+        foreach (VideoView view in video.Views)
+        {
+            view.Effect = neutral
+                ? null
+                : new VideoColorEffect
+                {
+                    Color = new Point(s.LiveWallpaperSaturation / 100.0, s.LiveWallpaperVibrance / 100.0),
+                    Tone = new Point(s.LiveWallpaperBrightness / 100.0, s.LiveWallpaperContrast / 100.0),
+                };
+        }
     }
 
     public static void Stop()
@@ -226,8 +259,9 @@ internal static class LiveWallpaper
         CoverCheck.Stop();
         foreach (Video video in Videos)
         {
-            video.Element.Clock!.Controller.Stop();
-            video.Element.Clock = null;
+            video.Player.Clock!.Controller!.Stop();
+            video.Player.Clock = null;
+            video.Player.Close();
         }
 
         Videos.Clear();
@@ -266,11 +300,11 @@ internal static class LiveWallpaper
             video.Playing = play;
             if (play)
             {
-                video.Element.Clock!.Controller.Resume();
+                video.Player.Clock!.Controller!.Resume();
             }
             else
             {
-                video.Element.Clock!.Controller.Pause();
+                video.Player.Clock!.Controller!.Pause();
             }
         }
     }

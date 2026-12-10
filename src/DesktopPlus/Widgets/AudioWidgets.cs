@@ -120,6 +120,10 @@ internal sealed class VolumeWidget : TickingWidget
                 Release();
                 _device = device;
             }
+            else
+            {
+                device.Dispose();
+            }
 
             AudioEndpointVolume volume = _device!.AudioEndpointVolume;
             if (!_master.Dragging)

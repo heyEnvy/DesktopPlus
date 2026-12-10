@@ -403,6 +403,16 @@ internal class DesktopWidget : Window
             _glass.Frost = Math.Clamp((TryFindResource("WallpaperBlur") is double blur ? blur : 0) / 2, 0, 20);
         }
 
+        // A widget sits right on the desktop, so an unblurred wallpaper pane needs no copy of it: the desktop itself shows through.
+        _glass.SeeThrough = material == "Wallpaper" && _glass.Frost == 0;
+        if (_glass.SeeThrough)
+        {
+            _glass.Backdrop = null;
+            _backdrop?.Dispose();
+            _backdrop = null;
+            return;
+        }
+
         _backdrop ??= new ScreenBackdrop(() => IsVisible);
         _glass.Backdrop = _backdrop;
         UpdateBackdrop();

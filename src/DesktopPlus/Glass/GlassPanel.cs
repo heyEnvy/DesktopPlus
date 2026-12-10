@@ -42,6 +42,30 @@ internal sealed class GlassPanel : FrameworkElement
 
     public bool Plain { get; init; }
 
+    /// <summary>
+    /// Draws only the glass's own light and shade and lets the window show the real desktop through, instead of copying the desktop into the glass.
+    /// For a Lenso glass that neither bends, blurs nor tints, in a see-through window that sits right on the desktop, it looks the same,
+    /// and a live wallpaper no longer redraws (and reads back) the whole window on every video frame.
+    /// </summary>
+    public bool SeeThrough
+    {
+        get => _seeThrough;
+        set
+        {
+            if (value == _seeThrough)
+            {
+                return;
+            }
+
+            _seeThrough = value;
+            Effect = value ? null : _effect;
+            InvalidateVisual();
+            Refresh();
+        }
+    }
+
+    private bool _seeThrough;
+
     public Thickness OpenSides
     {
         get => _openSides;
@@ -137,9 +161,56 @@ internal sealed class GlassPanel : FrameworkElement
     {
         double spill = Spill;
         var shape = new Rect(spill, spill, Math.Max(0, ActualWidth - 2 * spill), Math.Max(0, ActualHeight - 2 * spill));
+        if (_seeThrough)
+        {
+            DrawLensoShade(dc, shape);
+            return;
+        }
 
         dc.DrawRectangle(NearlyClear, null, new Rect(0, 0, ActualWidth, ActualHeight));
         dc.DrawRoundedRectangle(Fallback, null, shape, CornerRadius, CornerRadius);
+    }
+
+    // The Lenso shader's light and shade when nothing is bent, blurred or tinted, as shapes over the real desktop: a faint shadow band
+    // near the top, a glint along the bottom edge and a dark rim. Same numbers as the shader; what it adds and subtracts become faint white and black layers.
+    private void DrawLensoShade(DrawingContext dc, Rect shape)
+    {
+        if (shape.Width <= 0 || shape.Height <= 0)
+        {
+            return;
+        }
+
+        double r = Math.Min(CornerRadius, Math.Min(shape.Width, shape.Height) / 2);
+        // Windows passes clicks through fully clear pixels; the glass used to be opaque, so the card stays clickable everywhere.
+        dc.DrawRoundedRectangle(NearlyClear, null, shape, r, r);
+
+        var shadow = new GradientStopCollection();
+        for (int i = 0; i <= 20; i++)
+        {
+            double t = i / 20.0;
+            shadow.Add(new GradientStop(Color.FromScRgb((float)(6.5 / 255 * Math.Exp(-Math.Pow((t - 0.2) / 0.3, 2))), 0, 0, 0), t));
+        }
+
+        dc.DrawRoundedRectangle(Freeze(new LinearGradientBrush(shadow, 90)), null, shape, r, r);
+
+        const double glint = 16;
+        var light = new GradientStopCollection();
+        for (int i = 0; i <= 16; i++)
+        {
+            double fromBottom = glint * (1 - i / 16.0);
+            light.Add(new GradientStop(Color.FromScRgb((float)(26.0 / 255 * Math.Exp(-fromBottom / (10.0 / 3))), 1, 1, 1), i / 16.0));
+        }
+
+        var glintBrush = new LinearGradientBrush(light, new Point(0, shape.Bottom - glint), new Point(0, shape.Bottom)) { MappingMode = BrushMappingMode.Absolute };
+        dc.DrawRoundedRectangle(Freeze(glintBrush), null, shape, r, r);
+
+        // The shader darkens a one-unit band 0.25 to 1.25 inside the edge by up to 17.5% (a triangle averaging 8.7%): a one-unit line at 0.75 in, 8.7% black.
+        var rim = new Pen(Freeze(new SolidColorBrush(Color.FromScRgb((float)(0.25 * (1 - 166.0 / 255)), 0, 0, 0))), 1);
+        rim.Freeze();
+        Rect inner = shape;
+        inner.Inflate(-0.75, -0.75);
+        double ri = Math.Max(0, r - 0.75);
+        dc.DrawRoundedRectangle(null, rim, inner, ri, ri);
     }
 
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
@@ -164,7 +235,7 @@ internal sealed class GlassPanel : FrameworkElement
 
     private void Refresh()
     {
-        if (_effect == null || _backdrop == null || !IsVisible || PresentationSource.FromVisual(this) == null ||
+        if (_seeThrough || _effect == null || _backdrop == null || !IsVisible || PresentationSource.FromVisual(this) == null ||
             ActualWidth <= 0 || ActualHeight <= 0)
         {
             return;
