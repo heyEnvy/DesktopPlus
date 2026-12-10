@@ -68,6 +68,7 @@ Pick one under Settings → Appearance:
 
 - **Black**: a plain black bar.
 - **Liquid Glass**: Apple-style frosted glass ported from [Lenso UI](https://github.com/LioRael/lenso-ui): a floating capsule with a Snell's-law refracting bevel, a slight color split, Apple's dark material tone (bright backgrounds are toned down so white icons stay readable), soft shading and a lit rim.
+- **Prism Glass**: a floating glass capsule where the refraction bends the screen behind it toward the center of the bar, with red bending most and blue least, so the rim fans out into a rainbow. The warp is ported from charles-liquid-glass (MIT). Widgets that use it keep the middle sharp and bend only the rim, so their text stays readable.
 - **Clear**, **Blur** and **Acrylic**: the bar shows your wallpaper as is, blurred, or blurred with a dark tint. Windows doesn't paint the wallpaper under a bar that reserves screen space, so Desktop+ draws that strip of it itself. These look the same in screenshots and cost nothing while the bar is idle.
 - **Bubbles**: every button sits in its own dark bubble over your wallpaper.
 - **Floating**: a rounded bar inset from the screen edges, with wallpaper around it.
