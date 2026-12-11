@@ -6,6 +6,7 @@ using System.Windows.Media;
 using ManagedShell.Common.Helpers;
 using ManagedShell.ShellFolders;
 using ManagedShell.WindowsTasks;
+using Microsoft.Win32;
 using static ManagedShell.Interop.NativeMethods;
 
 namespace DesktopPlus.Tasks;
@@ -119,6 +120,37 @@ internal static partial class Apps
         {
             Process.Start("explorer.exe", $"/select,\"{target}\"");
         }
+    }
+
+    /// <summary>Opens a folder the way Windows does, so it goes to the file manager set to open folders (like Arke) or else File Explorer.</summary>
+    public static void OpenFolder(string path) => Launch(path);
+
+    /// <summary>Opens the file manager set to open folders, as it starts on its own; File Explorer when none is set.</summary>
+    public static void OpenFileManager() => Launch(FolderHandler() ?? "explorer.exe");
+
+    /// <summary>Arke, the file manager, when it is installed: from its folder handler, or else its default install folder.</summary>
+    public static string? Arke()
+    {
+        if (FolderHandler() is { } handler && Path.GetFileName(handler).Equals("arke.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return handler;
+        }
+
+        string installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Arke", "arke.exe");
+        return File.Exists(installed) ? installed : null;
+    }
+
+    // The exe of a per-user "open" verb for folders that isn't File Explorer itself, like the one Arke sets.
+    private static string? FolderHandler()
+    {
+        using RegistryKey? command = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Folder\shell\open\command");
+        if (command?.GetValue("") is not string text || text.Length == 0)
+        {
+            return null;
+        }
+
+        string exe = text.StartsWith('"') ? text[1..Math.Max(1, text.IndexOf('"', 1))] : text.Split(' ')[0];
+        return File.Exists(exe) && !Path.GetFileName(exe).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) ? exe : null;
     }
 
     public static IEnumerable<string> WindowsTaskbarPins()

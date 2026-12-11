@@ -134,7 +134,7 @@
                 <Border Grid.Row="3" Padding="24,4,24,8" CornerRadius="0,0,5,5" Background="{DynamicResource LauncherFooterBackground}">
                     <DockPanel Height="40">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button Style="{DynamicResource BarButtonStyle}" ToolTip="File Explorer" Click="Explorer_Click">
+                            <Button Style="{DynamicResource BarButtonStyle}" ToolTip="Files" Click="Explorer_Click">
                                 <TextBlock Style="{DynamicResource GlyphStyle}" Text="&#xFAF7;" />
                             </Button>
                             <Button Style="{DynamicResource BarButtonStyle}" ToolTip="Settings" Click="SettingsApp_Click">

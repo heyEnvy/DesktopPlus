@@ -7,8 +7,6 @@ internal static class Program
 {
     private static Mutex? _instanceMutex;
 
-    public static string? PendingExplore { get; private set; }
-
     [STAThread]
     public static int Main(string[] args)
     {
@@ -17,14 +15,19 @@ internal static class Program
             return TaskbarGuard.RunWatchdog(pid);
         }
 
-        _instanceMutex = new Mutex(true, "DesktopPlus.SingleInstance", out bool isFirst);
-        string? explore = ExplorerDefault.PathFrom(args);
-        if (!isFirst)
+        // A folder opened through the old Desktop+ folder handler, before startup removed it: File Explorer, not the handler, which points back here.
+        if (args.Length == 2 && args[0] == ExplorerDefault.Switch)
         {
-            return explore != null && ExplorerLink.Send(explore) ? 0 : 1;
+            System.Diagnostics.Process.Start("explorer.exe", $"\"{args[1]}\"");
+            return 0;
         }
 
-        PendingExplore = explore;
+        _instanceMutex = new Mutex(true, "DesktopPlus.SingleInstance", out bool isFirst);
+        if (!isFirst)
+        {
+            return 1;
+        }
+
         WaitForExplorer();
 
         if (!TaskbarGuard.ConsumeKeepHidden())

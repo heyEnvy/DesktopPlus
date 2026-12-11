@@ -46,8 +46,19 @@ internal static partial class SearchSources
                 [new SearchHit("= " + answer, "Enter copies the answer", "", () => Clipboard.SetText(answer))];
         }
 
-        return AppIndex.Search(text).Take(MaxApps).Select(FromApp).ToList();
+        var hits = AppIndex.Search(text).Take(MaxApps).Select(FromApp).ToList();
+        if (text.Length >= 2 && Apps.Arke() is { } arke)
+        {
+            hits.Add(InArke(arke, text));
+        }
+
+        return hits;
     }
+
+    // Arke keeps its own index of every file name on the local drives, so it finds what Windows Search hasn't indexed.
+    private static SearchHit InArke(string arke, string terms) =>
+        new($"Search “{terms}” in Arke", "Files on all drives", "",
+            () => Apps.Launch(arke, $"--search \"{terms.Replace("\"", "")}\""));
 
     public static bool WantsFiles(string query, SearchCategory category)
     {

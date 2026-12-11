@@ -143,8 +143,8 @@ The taskbar and a few Settings pages:
 |---|---|
 | ![Taskbar+ layout](docs/screenshots/taskbar.png) | ![Theme and theme editor](docs/screenshots/taskbar-appearance.png) |
 | ![The Dock](docs/screenshots/taskbar-dock.png) | ![Widgets](docs/screenshots/widgets.png) |
-| ![Explorer+](docs/screenshots/explorer.png) | ![QoL Features](docs/screenshots/qol.png) |
-| ![Performance](docs/screenshots/performance.png) | ![General](docs/screenshots/general.png) |
+| ![QoL Features](docs/screenshots/qol.png) | ![Performance](docs/screenshots/performance.png) |
+| ![General](docs/screenshots/general.png) | |
 
 ## Your Windows taskbar is safe
 

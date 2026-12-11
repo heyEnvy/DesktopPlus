@@ -43,8 +43,6 @@ public enum CalendarMark { Event, Goal }
 
 /// <summary>An event or a goal on a calendar day, highlighted in its color (a hex like #4C8DFF).</summary>
 public sealed record CalendarEntry(DateOnly Date, CalendarMark Kind, string Text, string Color);
-public enum ExplorerStart { Home, ThisPc, Desktop, Downloads, Documents }
-public enum ExplorerRows { Compact, Comfortable, Spacious }
 
 public sealed class Settings : INotifyPropertyChanged
 {
@@ -196,39 +194,6 @@ public sealed class Settings : INotifyPropertyChanged
 
     private int _liveWallpaperVibrance;
     public int LiveWallpaperVibrance { get => _liveWallpaperVibrance; set => Set(ref _liveWallpaperVibrance, Math.Clamp(value, -100, 100)); }
-
-    private bool _explorerEnabled;
-    public bool ExplorerEnabled { get => _explorerEnabled; set => Set(ref _explorerEnabled, value); }
-
-    private ExplorerStart _explorerStart = ExplorerStart.Home;
-    public ExplorerStart ExplorerStart { get => _explorerStart; set => Set(ref _explorerStart, value); }
-
-    private ExplorerRows _explorerRows = ExplorerRows.Comfortable;
-    public ExplorerRows ExplorerRows { get => _explorerRows; set => Set(ref _explorerRows, value); }
-
-    private bool _explorerShowHidden;
-    public bool ExplorerShowHidden { get => _explorerShowHidden; set => Set(ref _explorerShowHidden, value); }
-
-    private bool _explorerSidebar = true;
-    public bool ExplorerSidebar { get => _explorerSidebar; set => Set(ref _explorerSidebar, value); }
-
-    private bool _explorerShowDate = true;
-    public bool ExplorerShowDate { get => _explorerShowDate; set => Set(ref _explorerShowDate, value); }
-
-    private bool _explorerShowType = true;
-    public bool ExplorerShowType { get => _explorerShowType; set => Set(ref _explorerShowType, value); }
-
-    private bool _explorerShowSize = true;
-    public bool ExplorerShowSize { get => _explorerShowSize; set => Set(ref _explorerShowSize, value); }
-
-    private bool _explorerGlass = true;
-    public bool ExplorerGlass { get => _explorerGlass; set => Set(ref _explorerGlass, value); }
-
-    private string _explorerTheme = "";
-    public string ExplorerTheme { get => _explorerTheme; set => Set(ref _explorerTheme, value ?? ""); }
-
-    private bool _explorerDefault;
-    public bool ExplorerDefault { get => _explorerDefault; set => Set(ref _explorerDefault, value); }
 
     private LyricsStyle _lyricsStyle = LyricsStyle.Compact;
     public LyricsStyle LyricsStyle { get => _lyricsStyle; set => Set(ref _lyricsStyle, value); }

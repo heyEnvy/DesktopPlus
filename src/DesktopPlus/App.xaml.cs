@@ -62,24 +62,10 @@ public partial class App : Application
         Widgets.WidgetManager.Start();
         Wallpaper.LiveWallpaper.Start();
 
-        ExplorerLink.Listen(path => Dispatcher.BeginInvoke(() => OpenFolder(path)));
-        if (Program.PendingExplore != null)
-        {
-            OpenFolder(Program.PendingExplore);
-        }
-
-        // Also when off: a leftover override would send every folder double-click through Desktop+ and back to Windows Explorer as a new tab.
-        bool explorerDefault = Settings.Instance.ExplorerDefault && Settings.Instance.ExplorerEnabled;
-        Task.Run(() => ExplorerDefault.Apply(explorerDefault));
+        Task.Run(ExplorerDefault.Remove);
 
         Settings.Instance.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(Settings.ExplorerDefault) or nameof(Settings.ExplorerEnabled))
-            {
-                bool on = Settings.Instance.ExplorerDefault && Settings.Instance.ExplorerEnabled;
-                Task.Run(() => ExplorerDefault.Apply(on));
-            }
-
             if (args.PropertyName == nameof(Settings.RunAtStartup))
             {
                 bool enabled = Settings.Instance.RunAtStartup;
@@ -94,9 +80,6 @@ public partial class App : Application
 
         Log.Info("Started");
     }
-
-    private static void OpenFolder(string path) =>
-        Explorer.ExplorerWindow.Open(File.Exists(path) ? Path.GetDirectoryName(path) : path);
 
     private static void ApplyFirstRunDefaults()
     {

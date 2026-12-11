@@ -308,22 +308,6 @@ public sealed partial class SettingsWindow : Window
         NumberRow("Vibrance", nameof(Settings.LiveWallpaperVibrance), 5, v => $"{v}%", "Boosts dull colours more than strong ones. Negative mutes them.");
         Toggle("Pause when a window covers the screen", nameof(Settings.LiveWallpaperPauseCovered), "A maximized or fullscreen window pauses it. Off keeps it playing all the time.");
 
-        Page("Explorer+ (Beta)", "\uEAAD", "Options for the Desktop+ file explorer, which opens from the Start menu. They don't change the taskbar.");
-        Toggle("Enable Explorer+ (Beta)", nameof(Settings.ExplorerEnabled), "Still in testing and may have bugs. Off opens Windows Explorer instead and puts folder opening back.");
-        Section("Opening");
-        Choice<ExplorerStart>("Start in", nameof(Settings.ExplorerStart), "Where a new Explorer window opens.");
-        Toggle("Show hidden files", nameof(Settings.ExplorerShowHidden), "Also the checkbox at the bottom of the window.");
-        Toggle("Open folders with Explorer+", nameof(Settings.ExplorerDefault), "Folders and drives open here instead of Windows Explorer. Off puts it back. Win+E is unchanged.");
-        Section("Look");
-        ThemeRow("Theme", nameof(Settings.ExplorerTheme), "Give Explorer+ its own theme, separate from the taskbar.");
-        Choice<ExplorerRows>("Row height", nameof(Settings.ExplorerRows), "Compact fits more files on screen.");
-        Toggle("Sidebar", nameof(Settings.ExplorerSidebar), "Quick access folders and drives on the left.");
-        Toggle("Glass title bar", nameof(Settings.ExplorerGlass), "Glass behind the title bar and toolbar on glass themes. Off keeps it flat.");
-        Section("Columns");
-        Toggle("Date modified", nameof(Settings.ExplorerShowDate));
-        Toggle("Type", nameof(Settings.ExplorerShowType));
-        Toggle("Size", nameof(Settings.ExplorerShowSize));
-
         Page("QoL Features", "\uEB4D", "Small tools from the same maker. They run on their own, outside Desktop+, so one crashing never takes the bar down.");
         CompanionRows();
 

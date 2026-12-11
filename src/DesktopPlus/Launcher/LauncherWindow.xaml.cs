@@ -211,7 +211,7 @@ public partial class LauncherWindow : Window
     private void Explorer_Click(object sender, RoutedEventArgs e)
     {
         Hide();
-        Explorer.ExplorerWindow.Open();
+        Apps.OpenFileManager();
     }
 
     private void SettingsApp_Click(object sender, RoutedEventArgs e)
