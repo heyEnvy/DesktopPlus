@@ -38,9 +38,10 @@
 
 ## Install
 
-1. Download `DesktopPlus-win-x64.zip` from the [latest release](https://github.com/heyEnvy/DesktopPlus/releases/latest).
-2. Unzip it into a folder you keep, such as `C:\Programs\DesktopPlus`.
-3. Run `DesktopPlus.exe`. Nothing else needs installing.
+1. Download `DesktopPlus-Setup.exe` from the [latest release](https://github.com/heyEnvy/DesktopPlus/releases/latest).
+2. Run it. It installs for your user only, so it needs no admin rights, and nothing else needs installing.
+
+Prefer no installer? Download `DesktopPlus-win-x64.zip` instead, unzip it into a folder you keep, and run `DesktopPlus.exe`.
 
 The app isn't signed yet, so Windows SmartScreen may warn you the first time. Choose **More info** → **Run anyway**.
 
