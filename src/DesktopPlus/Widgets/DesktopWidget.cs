@@ -426,7 +426,7 @@ internal class DesktopWidget : Window
             return;
         }
 
-        // Crystal glass shows the real wallpaper through its middle, so its rim can sample a slow copy of a live wallpaper.
+        // Crystal glass shows the real wallpaper through its middle, so its rim can sample a 30 fps copy of a live wallpaper.
         bool slow = _glass.Model == "Crystal";
         if (_backdrop != null && _backdrop.SlowVideo != slow)
         {

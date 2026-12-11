@@ -11,7 +11,8 @@ internal sealed class ScreenBackdrop : IDisposable
     // A live wallpaper changes every frame, so poll at ~60 Hz and let the shared desktop render (~22 ms) cap the rate near 30 fps.
     private static bool Live => Config.Settings.Instance.LiveWallpaper.Length > 0 || Config.Settings.Instance.LiveWallpaperScreens.Count > 0;
 
-    private TimeSpan Busy => TimeSpan.FromMilliseconds(Live ? (SlowVideo ? 500 : 16) : 50);
+    private const int SlowFrame = 33;
+    private TimeSpan Busy => TimeSpan.FromMilliseconds(Live ? (SlowVideo ? SlowFrame : 16) : 50);
     private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
     private const int MoveHold = 300;
 
@@ -48,8 +49,9 @@ internal sealed class ScreenBackdrop : IDisposable
     public (Visual Root, System.Drawing.Rectangle Bounds)? Video => _video;
 
     /// <summary>
-    /// Over a live wallpaper, take a picture of the desktop twice a second instead of drawing the video into the glass.
-    /// Drawing it redraws the glass window on every video frame: nine widgets cost about 65% of a core. For glass whose middle shows the real wallpaper through.
+    /// Over a live wallpaper, take a picture of the desktop 30 times a second instead of drawing the video into the glass.
+    /// Drawing it redraws the glass window on every video frame: nine widgets cost about 65% of a core, against about 8% more than twice a second for the pictures.
+    /// For glass whose middle shows the real wallpaper through.
     /// </summary>
     public bool SlowVideo { get; init; }
 
@@ -169,7 +171,7 @@ internal sealed class ScreenBackdrop : IDisposable
             return;
         }
 
-        if (!RenderDesktop(Environment.TickCount64 - _lastMove < MoveHold, Live ? (SlowVideo ? 450 : 20) : 1000) ||
+        if (!RenderDesktop(Environment.TickCount64 - _lastMove < MoveHold, Live ? (SlowVideo ? SlowFrame * 9 / 10 : 20) : 1000) ||
             !BitBlt(_memDc, 0, 0, _area.Width, _area.Height, _desktopDc,
                 _area.X + (int)_offset.X - _desktopRect.Left, _area.Y + (int)_offset.Y - _desktopRect.Top, SRCCOPY))
         {
@@ -197,7 +199,7 @@ internal sealed class ScreenBackdrop : IDisposable
     // The desktop window holds wallpaper, live wallpaper and icons but not our windows, so they stay visible to screenshots.
     // Rendered whole and shared: PrintWindow with a viewport offset draws the wrong, zoomed region.
     // While a window is being dragged, reuse the last desktop frame: re-rendering the whole desktop (PrintWindow, slow with a live wallpaper) on every step makes the drag choppy.
-    // Every glass shares one desktop picture: one no older than maxAge milliseconds is reused, so nine slow widgets still render it twice a second, not eighteen times.
+    // Every glass shares one desktop picture: one no older than maxAge milliseconds is reused, so nine widgets render it 30 times a second, not 270.
     private static bool RenderDesktop(bool reuse, int maxAge)
     {
         if (reuse && _desktopDc != IntPtr.Zero)
