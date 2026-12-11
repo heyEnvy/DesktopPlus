@@ -11,11 +11,11 @@ internal sealed class ScreenBackdrop : IDisposable
     // A live wallpaper changes every frame, so poll at ~60 Hz and let the shared desktop render (~22 ms) cap the rate near 30 fps.
     private static bool Live => Config.Settings.Instance.LiveWallpaper.Length > 0 || Config.Settings.Instance.LiveWallpaperScreens.Count > 0;
 
-    private static TimeSpan Busy => TimeSpan.FromMilliseconds(Live ? 16 : 50);
+    private TimeSpan Busy => TimeSpan.FromMilliseconds(Live ? (SlowVideo ? 500 : 16) : 50);
     private static readonly TimeSpan Still = TimeSpan.FromMilliseconds(250);
     private const int MoveHold = 300;
 
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = Busy };
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render);
     private (Visual Root, System.Drawing.Rectangle Bounds)? _video;
     private bool _wanted;
     private static IntPtr _desktopDc;
@@ -46,6 +46,12 @@ internal sealed class ScreenBackdrop : IDisposable
     /// A video is drawn straight into the glass, so nothing is screenshotted: no timer, no buffers, full frame rate.
     /// </summary>
     public (Visual Root, System.Drawing.Rectangle Bounds)? Video => _video;
+
+    /// <summary>
+    /// Over a live wallpaper, take a picture of the desktop twice a second instead of drawing the video into the glass.
+    /// Drawing it redraws the glass window on every video frame: nine widgets cost about 65% of a core. For glass whose middle shows the real wallpaper through.
+    /// </summary>
+    public bool SlowVideo { get; init; }
 
     public Func<bool> ShouldCapture { get; }
 
@@ -103,7 +109,7 @@ internal sealed class ScreenBackdrop : IDisposable
 
     private void Resolve(bool keepBuffers)
     {
-        _video = Wallpaper.LiveWallpaper.SurfaceAt(new System.Drawing.Point(_area.X + _area.Width / 2, _area.Y + _area.Height / 2));
+        _video = SlowVideo ? null : Wallpaper.LiveWallpaper.SurfaceAt(new System.Drawing.Point(_area.X + _area.Width / 2, _area.Y + _area.Height / 2));
         if (_video != null)
         {
             FreeDib();
@@ -127,6 +133,7 @@ internal sealed class ScreenBackdrop : IDisposable
         bool capture = _wanted && _video == null;
         if (capture && !_timer.IsEnabled)
         {
+            _timer.Interval = Busy;
             _timer.Start();
         }
         else if (!capture && _timer.IsEnabled)
@@ -162,7 +169,7 @@ internal sealed class ScreenBackdrop : IDisposable
             return;
         }
 
-        if (!RenderDesktop(Environment.TickCount64 - _lastMove < MoveHold) ||
+        if (!RenderDesktop(Environment.TickCount64 - _lastMove < MoveHold, Live ? (SlowVideo ? 450 : 20) : 1000) ||
             !BitBlt(_memDc, 0, 0, _area.Width, _area.Height, _desktopDc,
                 _area.X + (int)_offset.X - _desktopRect.Left, _area.Y + (int)_offset.Y - _desktopRect.Top, SRCCOPY))
         {
@@ -172,7 +179,7 @@ internal sealed class ScreenBackdrop : IDisposable
         Marshal.Copy(_bits, _frame, 0, _frame.Length);
         if (_frame.AsSpan().SequenceEqual(_last))
         {
-            if (++_unchanged == 8)
+            if (++_unchanged == 8 && Still > Busy)
             {
                 _timer.Interval = Still;
             }
@@ -190,7 +197,8 @@ internal sealed class ScreenBackdrop : IDisposable
     // The desktop window holds wallpaper, live wallpaper and icons but not our windows, so they stay visible to screenshots.
     // Rendered whole and shared: PrintWindow with a viewport offset draws the wrong, zoomed region.
     // While a window is being dragged, reuse the last desktop frame: re-rendering the whole desktop (PrintWindow, slow with a live wallpaper) on every step makes the drag choppy.
-    private static bool RenderDesktop(bool reuse)
+    // Every glass shares one desktop picture: one no older than maxAge milliseconds is reused, so nine slow widgets still render it twice a second, not eighteen times.
+    private static bool RenderDesktop(bool reuse, int maxAge)
     {
         if (reuse && _desktopDc != IntPtr.Zero)
         {
@@ -198,7 +206,6 @@ internal sealed class ScreenBackdrop : IDisposable
         }
 
         long now = Environment.TickCount64;
-        int maxAge = Live ? 20 : 1000;
         if (_desktopDc != IntPtr.Zero && now - _desktopRendered < maxAge)
         {
             return true;

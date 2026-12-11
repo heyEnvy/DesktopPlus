@@ -235,7 +235,14 @@ internal sealed class LiquidGlassEffect : ShaderEffect
             float facing = dot(normalize(float2(-0.6, -0.8)), outside / max(lo, 0.001));
             c = saturate(c + Optics.z * edge * (0.25 + 0.35 * saturate(facing)));
 
+        #ifdef CRYSTAL
+            // The middle is exactly true, so only its tint is drawn and the real wallpaper shows through at full frame rate,
+            // however slowly the backdrop refreshes. The bent rim fades in over the inner third of the bevel, where it bends under a pixel.
+            float glass = saturate(t * 3);
+            return lerp(float4(Tint.rgb * Tint.a, Tint.a), float4(c, 1), glass) * alpha;
+        #else
             return float4(c * alpha, alpha);
+        #endif
         }
         """;
 
