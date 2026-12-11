@@ -267,6 +267,9 @@ public sealed class Settings : INotifyPropertyChanged
     private bool _batteryWidget;
     public bool BatteryWidget { get => _batteryWidget; set => Set(ref _batteryWidget, value); }
 
+    private bool _storageWidget;
+    public bool StorageWidget { get => _storageWidget; set => Set(ref _storageWidget, value); }
+
     private bool _pomodoroWidget;
     public bool PomodoroWidget { get => _pomodoroWidget; set => Set(ref _pomodoroWidget, value); }
 

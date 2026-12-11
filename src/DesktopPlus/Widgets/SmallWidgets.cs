@@ -93,6 +93,59 @@ internal sealed class BatteryWidget : TickingWidget
     }
 }
 
+/// <summary>Free space on each local drive, with a bar for how full it is. Click a drive to open it.</summary>
+internal sealed class StorageWidget : TickingWidget
+{
+    private const double RowWidth = 220;
+    private readonly StackPanel _rows = new();
+
+    public StorageWidget() : base(TimeSpan.FromMinutes(1))
+    {
+        var title = WidgetParts.Text(13, weight: FontWeights.SemiBold);
+        title.Text = "Storage";
+        Content = new StackPanel { Width = RowWidth, Children = { title, _rows } };
+    }
+
+    protected override void Tick()
+    {
+        _rows.Children.Clear();
+        // Network and optical drives are skipped: asking an offline share or an empty tray can hang for seconds.
+        foreach (DriveInfo drive in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady))
+        {
+            long total = drive.TotalSize, free = drive.AvailableFreeSpace;
+            if (total <= 0)
+            {
+                continue;
+            }
+
+            var name = WidgetParts.Text(13, weight: FontWeights.SemiBold);
+            name.Text = drive.Name.TrimEnd('\\') + (drive.VolumeLabel is { Length: > 0 } label ? $"  {label}" : "");
+            var space = WidgetParts.Text(12, subtle: true);
+            space.Text = $"{Size(free)} free of {Size(total)}";
+            space.HorizontalAlignment = HorizontalAlignment.Right;
+            var line = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(space, Dock.Right);
+            line.Children.Add(space);
+            line.Children.Add(name);
+
+            Border bar = WidgetParts.Bar(out Border fill, RowWidth);
+            fill.Width = RowWidth * (total - free) / total;
+            string root = drive.RootDirectory.FullName;
+            Button row = WidgetParts.Plain(new StackPanel { Children = { line, bar } }, () => Tasks.Apps.OpenFolder(root), $"Open {drive.Name}");
+            row.Margin = new Thickness(0, 10, 0, 0);
+            _rows.Children.Add(row);
+        }
+    }
+
+    public static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 40 => $"{bytes / (double)(1L << 40):0.0} TB",
+        >= 100L << 30 => $"{bytes / (double)(1L << 30):0} GB",
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
+        _ => $"{bytes / (double)(1L << 20):0} MB",
+    };
+}
+
 /// <summary>This month, with today marked and events and goals highlighted in their own color. Click a day to add or remove them.</summary>
 internal sealed class CalendarWidget : TickingWidget
 {

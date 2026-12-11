@@ -83,6 +83,8 @@ Every item below can be turned off in Settings.
 
 - Its own Start: pinned apps, every installed app, power options, and search as you type that also finds settings pages and system tools ("display settings", "bluetooth", "uninstall", "environment variables"). You can switch back to the Windows Start menu.
 - A floating search dock for apps, files (from the Windows Search index) and settings pages. Start with `=` to calculate (Enter copies the answer) or `/` to search the web. Arrows pick, Enter opens, Ctrl+Enter shows the file, Esc closes.
+- Type `>` in search to get a list of commands, and keep typing to filter it. You can show or hide any widget, change the theme, play, pause or skip music, open Downloads or Documents, run a QoL tool, or lock or shut down the PC without touching the mouse. `>settings dock` opens Settings with "dock" already in its search box.
+- If [Arke](https://github.com/Koimsurai/Arke) is installed, search adds a result that looks the name up in Arke, which keeps an index of every file name on your local drives. Folders that Desktop+ opens go to whichever file manager Windows is set to use, so they open in Arke if you made it your default.
 - The Win key opens search too. Settings can set it to Desktop+ Start or Windows Start instead, and can switch the Search button back to Windows search.
 - Pick the Start icon (Windows, Windows blue, moon, dots, orb) and the Search button (magnifier, sparkle, or a Windows 11-style search box), or use your own picture. A square PNG with a transparent background works best, 256 x 256 px (at least 64 x 64). ICO, JPG and BMP also work; SVG doesn't.
 
@@ -102,7 +104,7 @@ Every item below can be turned off in Settings.
 <details>
 <summary><b>Desktop widgets</b></summary>
 
-- Clock, system monitor (CPU, memory, GPU), media with lyrics and a visualizer, weather (Open-Meteo), calendar, notes, to-do, network speed, battery, focus timer, quick launch, volume mixer and gallery.
+- Clock, system monitor (CPU, memory, GPU), media with lyrics and a visualizer, weather (Open-Meteo), calendar, notes, to-do, network speed, battery, storage (free space per drive), focus timer, quick launch, volume mixer and gallery.
 - **Calendar**: click a day to add an event or a goal in a color you pick. Hover a marked day to see what's on it.
 - **Gallery**: show a photo or a looping video, with your own size, corner radius and shadow.
 - **Notes** start one line tall and grow as you write.

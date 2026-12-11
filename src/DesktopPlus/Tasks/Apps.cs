@@ -125,6 +125,12 @@ internal static partial class Apps
     /// <summary>Opens a folder the way Windows does, so it goes to the file manager set to open folders (like Arke) or else File Explorer.</summary>
     public static void OpenFolder(string path) => Launch(path);
 
+    /// <summary>The Downloads folder, wherever it was moved to.</summary>
+    public static string DownloadsFolder() =>
+        SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out string folder) == 0
+            ? folder
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
     /// <summary>Opens the file manager set to open folders, as it starts on its own; File Explorer when none is set.</summary>
     public static void OpenFileManager() => Launch(FolderHandler() ?? "explorer.exe");
 

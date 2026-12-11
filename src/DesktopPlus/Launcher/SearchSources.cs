@@ -33,6 +33,11 @@ internal static partial class SearchSources
     private static IReadOnlyList<SearchHit> Instant(string query)
     {
         string text = query.Trim();
+        if (text.StartsWith(Commands.Prefix))
+        {
+            return Commands.Search(text[1..]);
+        }
+
         if (text.StartsWith('/'))
         {
             string terms = text[1..].Trim();
@@ -57,13 +62,13 @@ internal static partial class SearchSources
 
     // Arke keeps its own index of every file name on the local drives, so it finds what Windows Search hasn't indexed.
     private static SearchHit InArke(string arke, string terms) =>
-        new($"Search “{terms}” in Arke", "Files on all drives", "",
+        new($"Search “{terms}” in Arke", "File names on all local drives", "",
             () => Apps.Launch(arke, $"--search \"{terms.Replace("\"", "")}\""));
 
     public static bool WantsFiles(string query, SearchCategory category)
     {
         string text = query.Trim();
-        return category != SearchCategory.Apps && text.Length >= 2 && !text.StartsWith('/') && !text.StartsWith('=') && !text.EndsWith('=');
+        return category != SearchCategory.Apps && text.Length >= 2 && !text.StartsWith('/') && !text.StartsWith(Commands.Prefix) && !text.StartsWith('=') && !text.EndsWith('=');
     }
 
     public static List<(string Path, string Name, bool Folder)> Files(string query, SearchCategory category)

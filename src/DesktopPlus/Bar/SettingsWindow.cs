@@ -21,6 +21,7 @@ public sealed partial class SettingsWindow : Window
     private StackPanel _pageRoot = new();
     private string _pageTitle = "";
     private readonly TextBlock _title = new() { FontSize = 26, FontWeight = FontWeights.SemiBold };
+    private TextBox? _search;
 
     // A nav entry whose pages are sub tabs under the title, like Taskbar+ and Widgets.
     private sealed class TabGroup(string prefix)
@@ -115,11 +116,22 @@ public sealed partial class SettingsWindow : Window
         _nav.SelectedIndex = 0;
     }
 
-    public static void Open()
+    /// <summary>Opens settings with the search box focused, so typing filters them; <paramref name="search"/> fills it in.</summary>
+    public static void Open(string? search = null)
     {
         _open ??= new SettingsWindow();
         _open.Show();
         _open.Activate();
+        if (_open._search is { } box)
+        {
+            if (search != null)
+            {
+                box.Text = search;
+            }
+
+            box.Focus();
+            box.CaretIndex = box.Text.Length;
+        }
     }
 
     private void Build()
@@ -153,7 +165,7 @@ public sealed partial class SettingsWindow : Window
         Toggle("Force theme icons", nameof(Settings.ForceThemeIcons), "Themes with their own Start icon use it, like the flag on Windows XP, Vista and 7. This wins over a custom Start icon.");
         Section("Search");
         Toggle("Search button", nameof(Settings.ShowSearch));
-        Choice<SearchAction>("Search opens", nameof(Settings.SearchAction), "Desktop+ search finds apps, files and settings. Start with = to calculate or / to search the web.");
+        Choice<SearchAction>("Search opens", nameof(Settings.SearchAction), "Desktop+ search finds apps, files and settings. Start with = to calculate, / to search the web, or > for commands: widgets, themes, media, folders, power and more.");
         Choice<SearchIcon>("Search button style", nameof(Settings.SearchIcon), "A search box shows as a magnifier on a vertical bar.", preview: true);
         IconFileRow("Custom Search icon", nameof(Settings.SearchIconFile), "search");
         Section("Other buttons");
@@ -260,6 +272,9 @@ public sealed partial class SettingsWindow : Window
 
         SubPage("Battery");
         Toggle("Battery", nameof(Settings.BatteryWidget), "Charge level and time left.");
+
+        SubPage("Storage");
+        Toggle("Storage", nameof(Settings.StorageWidget), "Free space on each drive in your PC and on USB drives, with a bar for how full it is, updated every minute. Click a drive to open it.");
 
         SubPage("Focus timer");
         Toggle("Focus timer", nameof(Settings.PomodoroWidget), "A Pomodoro timer: focus, then a short break, with a sound when each one ends.");
@@ -374,6 +389,7 @@ public sealed partial class SettingsWindow : Window
     private FrameworkElement SearchBox()
     {
         var box = new TextBox { Height = 32, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(32, 0, 10, 0), BorderThickness = new Thickness(1), FontSize = 13 };
+        _search = box;
         box.SetResourceReference(ForegroundProperty, "Foreground");
         AutomationProperties.SetName(box, "Search settings");
 

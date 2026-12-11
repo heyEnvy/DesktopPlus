@@ -30,7 +30,7 @@ internal static class WidgetManager
                 or nameof(Settings.WeatherWidget) or nameof(Settings.CalendarWidget) or nameof(Settings.NotesWidget)
                 or nameof(Settings.NetworkWidget) or nameof(Settings.BatteryWidget) or nameof(Settings.PomodoroWidget)
                 or nameof(Settings.QuickLaunchWidget) or nameof(Settings.TodoWidget) or nameof(Settings.VolumeWidget)
-                or nameof(Settings.GalleryWidget))
+                or nameof(Settings.GalleryWidget) or nameof(Settings.StorageWidget))
             {
                 Sync();
             }
@@ -110,6 +110,7 @@ internal static class WidgetManager
         Toggle("todo", s.TodoWidget, 10, () => new TodoWidget());
         Toggle("volume", s.VolumeWidget, 11, () => new VolumeWidget());
         Toggle("gallery", s.GalleryWidget, 12, () => new GalleryWidget(), bare: !s.GalleryFrame);
+        Toggle("storage", s.StorageWidget, 13, () => new StorageWidget());
         UpdateTimers();
     }
 

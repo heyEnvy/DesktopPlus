@@ -115,7 +115,7 @@
                     <TextBlock Text="esc" FontSize="11" Foreground="{DynamicResource SubtleForeground}" />
                 </Border>
                 <Grid VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="Placeholder" Text="Search apps, files and settings    = calculate    / web" FontSize="19" Margin="2,0,0,0"
+                    <TextBlock x:Name="Placeholder" Text="Search apps, files and settings    = calculate    / web    &gt; commands" FontSize="19" Margin="2,0,0,0"
                                Foreground="{DynamicResource SubtleForeground}" IsHitTestVisible="False" />
                     <TextBox x:Name="Query" Background="Transparent" BorderThickness="0" FontSize="19"
                              Foreground="{DynamicResource Foreground}" CaretBrush="{DynamicResource Foreground}"
