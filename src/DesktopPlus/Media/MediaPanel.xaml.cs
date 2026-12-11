@@ -17,6 +17,7 @@ public partial class MediaPanel : UserControl
     private string _key = "";
     private int _index = -2;
     private bool _sweeping;
+    private bool _menuAdded;
     private bool Large => Settings.Instance.LyricsStyle == LyricsStyle.Large;
 
     public MediaPanel()
@@ -41,6 +42,7 @@ public partial class MediaPanel : UserControl
             if (Window.GetWindow(this) is DesktopWidget widget)
             {
                 widget.Recolored += RequestLyricsContrast;
+                AddMenu(widget);
             }
 
             Sync();
@@ -58,6 +60,49 @@ public partial class MediaPanel : UserControl
             Settings.Instance.PropertyChanged -= Changed;
             _tick.Stop();
         };
+    }
+
+    // The widget's right-click menu switches the visualizer and lyrics look without opening Settings.
+    private void AddMenu(DesktopWidget widget)
+    {
+        if (_menuAdded || widget.ContextMenu is not { } menu)
+        {
+            return;
+        }
+
+        _menuAdded = true;
+        var visualizer = new MenuItem { Header = "Visualizer", IsCheckable = true };
+        visualizer.Click += (_, _) => Settings.Instance.MediaVisualizer = visualizer.IsChecked;
+        MenuItem look = Choices("Visualizer look", () => Settings.Instance.VisualizerStyle, v => Settings.Instance.VisualizerStyle = v);
+        menu.Opened += (_, _) =>
+        {
+            visualizer.IsChecked = Settings.Instance.MediaVisualizer;
+            look.IsEnabled = visualizer.IsChecked;
+        };
+        menu.Items.Insert(0, visualizer);
+        menu.Items.Insert(1, look);
+        menu.Items.Insert(2, Choices("Lyrics style", () => Settings.Instance.LyricsStyle, v => Settings.Instance.LyricsStyle = v));
+        menu.Items.Insert(3, new Separator());
+    }
+
+    private static MenuItem Choices<T>(string header, Func<T> get, Action<T> set) where T : struct, Enum
+    {
+        var parent = new MenuItem { Header = header };
+        foreach (T value in Enum.GetValues<T>())
+        {
+            var item = new MenuItem { Header = value.ToString(), Tag = value };
+            item.Click += (_, _) => set(value);
+            parent.Items.Add(item);
+        }
+
+        parent.SubmenuOpened += (_, _) =>
+        {
+            foreach (MenuItem item in parent.Items)
+            {
+                item.IsChecked = item.Tag.Equals(get());
+            }
+        };
+        return parent;
     }
 
     private void RequestLyricsContrast()

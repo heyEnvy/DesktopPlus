@@ -1159,7 +1159,7 @@ public sealed partial class SettingsWindow : Window
         combo.SelectedItem = Settings.Instance.WidgetFont.Length > 0 ? Settings.Instance.WidgetFont : theme;
         combo.SelectionChanged += (_, _) => Settings.Instance.WidgetFont = combo.SelectedItem as string is { } name && name != theme ? name : "";
         AutomationProperties.SetName(combo, "Widget font");
-        AddLabeled("Widget font", combo, "Any font installed on this PC. Theme font uses the widget theme's own font.");
+        AddLabeled("Widget font", combo, "Any font installed on this PC, including fonts installed only for your account. Theme font uses the widget theme's own font. A font you install while Desktop+ is running shows up here after you restart Desktop+.");
     }
 
     private void WidgetThemeRow()
