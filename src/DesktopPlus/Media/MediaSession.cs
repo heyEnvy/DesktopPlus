@@ -230,9 +230,15 @@ public sealed class MediaSession : INotifyPropertyChanged
     {
         HasSession = has;
         IsPlaying = playing;
+        // Browsers re-fire session events mid-play with the thumbnail briefly missing: keep the cover of the same track instead of blanking it.
+        if (art != null || !has || title != Title)
+        {
+            Art = art;
+        }
+
         Title = title;
         Artist = artist;
-        Art = art;
+
         foreach (string name in (string[])[nameof(HasSession), nameof(IsPlaying), nameof(Title), nameof(Artist), nameof(Art), nameof(PlayGlyph), nameof(CanShowLyrics)])
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
