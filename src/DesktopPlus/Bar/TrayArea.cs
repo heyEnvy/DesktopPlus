@@ -1,9 +1,11 @@
 using System.Collections.Specialized;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using DesktopPlus.Config;
 using ManagedShell.Common.Helpers;
 using ManagedShell.Interop;
@@ -19,6 +21,8 @@ public sealed class TrayArea : UserControl
     private readonly Button _chevron = new() { ToolTip = "Show hidden icons" };
     private readonly ItemsControl _hidden = new() { Focusable = false, MaxWidth = 4 * 36 };
     private readonly Popup _overflow;
+    // A tray app killed without NIM_DELETE leaves its icon behind; Windows' own tray clears it on hover, this one would not.
+    private readonly DispatcherTimer _prune = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
     private NotificationArea? _area;
     private Taskbar? _host;
 
@@ -43,6 +47,7 @@ public sealed class TrayArea : UserControl
         _row.PreviewMouseDown += (_, _) => SetTrayHost();
         popupPanel.PreviewMouseDown += (_, _) => SetTrayHost();
 
+        _prune.Tick += (_, _) => PruneDeadIcons();
         _row.Children.Add(_chevron);
         _row.Children.Add(_pinned);
         Content = _row;
@@ -70,15 +75,35 @@ public sealed class TrayArea : UserControl
         host.SizeChanged += (_, _) => SetTrayHost();
         IsVisibleChanged += (_, _) => SetTrayHost();
         UpdateChevron();
+        _prune.Start();
     }
 
     internal void Detach()
     {
+        _prune.Stop();
         if (_area != null)
         {
             ((INotifyCollectionChanged)_area.UnpinnedIcons).CollectionChanged -= Unpinned_CollectionChanged;
         }
     }
+
+    private void PruneDeadIcons()
+    {
+        if (_area == null)
+        {
+            return;
+        }
+
+        foreach (ShellNotifyIcon icon in _area.TrayIcons.ToList())
+        {
+            if (icon.HWnd != IntPtr.Zero && !IsWindow(icon.HWnd))
+            {
+                _area.TrayIcons.Remove(icon);
+            }
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
 
     private void Unpinned_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateChevron();
 

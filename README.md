@@ -25,7 +25,7 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Desktop+ desktop with widgets, a live wallpaper and the Windows Vista taskbar theme](docs/screenshots/Desktop.png)
+![Desktop+ with glass widgets: calendar, media player with synced lyrics, system stats, volume mixer, clock, weather, to-do and notes](docs/screenshots/Desktop.png)
 
 ## Highlights
 
