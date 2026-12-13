@@ -22,11 +22,14 @@ public sealed class MediaSession : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public bool HasSession { get; private set; }
-    public bool IsPlaying { get; private set; }
-    public string Title { get; private set; } = "";
-    public string Artist { get; private set; } = "";
-    public ImageSource? Art { get; private set; }
+    private bool _hasSession, _isPlaying;
+    private string _title = "", _artist = "";
+    private ImageSource? _art;
+    public bool HasSession => _hasSession;
+    public bool IsPlaying => _isPlaying;
+    public string Title => _title;
+    public string Artist => _artist;
+    public ImageSource? Art => _art;
     public bool CanShowLyrics { get; private set; }
     public double Seconds { get; private set; }
     public string PlayGlyph => IsPlaying ? "" : "";
@@ -203,13 +206,22 @@ public sealed class MediaSession : INotifyPropertyChanged
         }
     }
 
-    private static async Task<ImageSource?> LoadArt(IRandomAccessStreamReference reference)
+    private byte[]? _artBytes;
+
+    private async Task<ImageSource?> LoadArt(IRandomAccessStreamReference reference)
     {
         try
         {
             using IRandomAccessStreamWithContentType stream = await reference.OpenReadAsync();
             using var memory = new MemoryStream();
             await stream.AsStreamForRead().CopyToAsync(memory);
+            byte[] bytes = memory.ToArray();
+            if (Art != null && _artBytes != null && bytes.AsSpan().SequenceEqual(_artBytes))
+            {
+                return Art; // same cover again: reuse it so the widget does not redraw
+            }
+
+            _artBytes = bytes;
             memory.Position = 0;
             var image = new BitmapImage();
             image.BeginInit();
@@ -228,18 +240,35 @@ public sealed class MediaSession : INotifyPropertyChanged
 
     private void Publish(bool has, bool playing, string title, string artist, ImageSource? art)
     {
-        HasSession = has;
-        IsPlaying = playing;
         // Browsers re-fire session events mid-play with the thumbnail briefly missing: keep the cover of the same track instead of blanking it.
-        if (art != null || !has || title != Title)
+        if (art == null && has && title == Title)
         {
-            Art = art;
+            art = Art;
         }
 
-        Title = title;
-        Artist = artist;
+        // Raise only what changed: YouTube fires these constantly, and redrawing identical values flickers the widget.
+        List<string> changed = [nameof(CanShowLyrics)]; // a bool: WPF redraws nothing if it is the same
+        void Set<T>(ref T field, T value, string name)
+        {
+            if (!EqualityComparer<T>.Default.Equals(field, value))
+            {
+                field = value;
+                changed.Add(name);
+            }
+        }
 
-        foreach (string name in (string[])[nameof(HasSession), nameof(IsPlaying), nameof(Title), nameof(Artist), nameof(Art), nameof(PlayGlyph), nameof(CanShowLyrics)])
+        bool wasPlaying = IsPlaying;
+        Set(ref _hasSession, has, nameof(HasSession));
+        Set(ref _isPlaying, playing, nameof(IsPlaying));
+        Set(ref _title, title, nameof(Title));
+        Set(ref _artist, artist, nameof(Artist));
+        Set(ref _art, art, nameof(Art));
+        if (wasPlaying != IsPlaying)
+        {
+            changed.Add(nameof(PlayGlyph));
+        }
+
+        foreach (string name in changed)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

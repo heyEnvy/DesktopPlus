@@ -26,6 +26,7 @@ internal sealed class ScreenBackdrop : IDisposable
     private static long _lastMove;
     private static int _capturing;
 
+    private bool _skippedBlack;
     private int _unchanged;
     private Int32Rect _area;
     private Point _offset;
@@ -179,6 +180,15 @@ internal sealed class ScreenBackdrop : IDisposable
         }
 
         Marshal.Copy(_bits, _frame, 0, _frame.Length);
+        // PrintWindow sometimes hands back one empty (all-black) picture of a playing video: that is the random black flash. Skip a lone one; real black stays after two.
+        bool empty = IsBlack(_frame);
+        if (empty && !_skippedBlack && !IsBlack(_last))
+        {
+            _skippedBlack = true;
+            return;
+        }
+
+        _skippedBlack = false;
         if (_frame.AsSpan().SequenceEqual(_last))
         {
             if (++_unchanged == 8 && Still > Busy)
@@ -194,6 +204,20 @@ internal sealed class ScreenBackdrop : IDisposable
 
         (_frame, _last) = (_last, _frame);
         Bitmap.WritePixels(new Int32Rect(0, 0, _area.Width, _area.Height), _last, _area.Width * 4, 0);
+    }
+
+    private static bool IsBlack(byte[] bgra)
+    {
+        ReadOnlySpan<int> pixels = MemoryMarshal.Cast<byte, int>(bgra);
+        foreach (int pixel in pixels)
+        {
+            if ((pixel & 0x00FFFFFF) != 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // The desktop window holds wallpaper, live wallpaper and icons but not our windows, so they stay visible to screenshots.
